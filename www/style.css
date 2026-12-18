@@ -225,3 +225,13 @@ html.touch body.editing .row:not(.all-row){display:none}
 #osd-res{font-weight:700;color:var(--accent2)}
 html.touch .top-actions{overflow-x:auto;scrollbar-width:none}
 html.touch .top-btn{white-space:nowrap;flex:none}
+
+/* Samsung (Tizen): video is a hardware layer; effects stacked on it make it invisible (sound only) */
+html.tizen #video{opacity:1!important;filter:none!important;transition:none!important;background:transparent}
+html.tizen #stage{border-radius:0;box-shadow:none;transition:none}
+html.tizen #stage::after{display:none}
+html.tizen .blob,html.tizen .grain{display:none}
+html.tizen .bg{background:radial-gradient(ellipse at 10% 0%,#3a1a12,transparent 55%),radial-gradient(ellipse at 95% 100%,#121d45,transparent 55%)}
+html.tizen #rows-viewport{-webkit-mask-image:none}
+html.tizen #stage-logo,html.tizen #stage-mono{transition:none}
+html.tizen #stage.playing #stage-logo,html.tizen #stage.playing #stage-mono{display:none}

@@ -33,6 +33,7 @@
   var isTouch = !isTizen && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isTouch) document.documentElement.classList.add('touch');
+  if (isTizen) document.documentElement.classList.add('tizen');
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK_TIZEN: 10009, BACK_ESC: 27, BACKSPACE: 8,
             CH_UP: 427, CH_DOWN: 428, YELLOW: 405, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19, INFO: 457, F: 70 };
   if (isTizen) {
@@ -69,7 +70,8 @@
     if (isTouch) return;
     var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
     var app = $('app');
-    app.style.transform = 'scale(' + s + ')';
+    // a transform on an ancestor hides the hardware video layer on Samsung TVs: none when no scaling is needed
+    app.style.transform = Math.abs(s - 1) < 0.001 ? 'none' : 'scale(' + s + ')';
     app.style.left = ((window.innerWidth - 1920 * s) / 2) + 'px';
     app.style.top = ((window.innerHeight - 1080 * s) / 2) + 'px';
   }
@@ -395,7 +397,8 @@
   var warming = {};
   var RESOLVE_TTL = 10 * 60 * 1000;
   var isM3U8 = function (u) { return /\.m3u8?(\?|$)/i.test(u); };
-  var hlsOK = !!(window.Hls && Hls.isSupported()) && !isTizen && !isIOS; // Tizen plays HLS natively (hardware)
+  // hls.js (MSE) everywhere it is supported, Samsung included (that's how the stream shows reliably there); iOS uses its native player
+  var hlsOK = !!(window.Hls && Hls.isSupported()) && !isIOS;
   if (hlsOK) HLS_CFG.pLoader = CachedLoader;
 
   function sourcesFor(ch) {
