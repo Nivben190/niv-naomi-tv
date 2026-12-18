@@ -6,3 +6,4 @@ tizen/app/.buildResult/
 *.wgt
 www/bundle.html
 www/version.json
+android/hilatv.jks

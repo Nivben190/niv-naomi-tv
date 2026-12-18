@@ -7,14 +7,23 @@ android {
         applicationId "com.hila.livetv"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        // every build gets a higher number, so Android installs it over the previous one
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int + 100)
+        versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        // one fixed key (from the repository secret) for every build: a new APK installs over the old one
+        fixed {
+            storeFile rootProject.file('hilatv.jks')
+            storePassword 'hilatv-store-pw'
+            keyAlias 'hilatv'
+            keyPassword 'hilatv-store-pw'
+        }
     }
     buildTypes {
         release {
             minifyEnabled false
-            // debug key so the release APK can be sideloaded without extra setup
-            signingConfig signingConfigs.debug
+            signingConfig rootProject.file('hilatv.jks').exists() ? signingConfigs.fixed : signingConfigs.debug
         }
     }
     compileOptions {
