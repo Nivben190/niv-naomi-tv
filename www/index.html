@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>שידור חי</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -21,6 +21,9 @@
     <div class="brand"><span class="brand-dot"></span>שידור<b>חי</b></div>
     <nav class="top-actions">
       <button class="top-btn" data-action="country"><span id="country-flag">🌍</span><span id="country-name">בחירת מדינה</span></button>
+      <button class="top-btn" data-action="order"><span>⇅</span><span id="order-label">סידור ערוצים</span></button>
+      <button class="top-btn edit-only" data-action="reset"><span>↺</span><span>איפוס סדר</span></button>
+      <button class="top-btn" data-action="quality"><span>◆</span><span id="quality-label">איכות: אוטומטית</span></button>
       <button class="top-btn" data-action="preview"><span>👁</span><span id="preview-label">תצוגה מקדימה: פועלת</span></button>
       <button class="top-btn" data-action="refresh"><span>⟳</span><span>רענון</span></button>
     </nav>
@@ -49,7 +52,7 @@
         <img class="osd-logo" id="osd-logo" alt="">
         <div class="osd-text">
           <div class="osd-title" id="osd-title"></div>
-          <div class="osd-meta" id="osd-meta"></div>
+          <div class="osd-meta"><span id="osd-meta"></span> <b id="osd-res"></b></div>
         </div>
         <div class="osd-keys"><span>▲▼ החלפת ערוץ</span><span>חזור — לרשימה</span></div>
       </div>
@@ -74,6 +77,6 @@
   <div id="toast"></div>
 </div>
 <script src="vendor/hls.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
