@@ -204,7 +204,8 @@
     'Kan11.il': 'main', 'Keshet12.il': 'main', 'Channel13.il': 'main', 'Now14.il': 'main', 'One.il': 'sports',
     'KanEducational.il': 'kids', 'Channel9.il': 'main', 'Makan33.il': 'main', 'KnessetChannel.il': 'news',
     'i24NEWSHebrew.il': 'news', 'i24NEWSArabic.il': 'news', 'i24NEWSFrench.il': 'news', 'i24NEWSEnglishWorld.il': 'news',
-    'EconomyChannel.il': 'news', 'ArutzHaTeva.il': 'documentary', 'Channel24.il': 'music', 'Hidabroot.il': 'religious'
+    'EconomyChannel.il': 'news', 'ArutzHaTeva.il': 'documentary', 'Channel24.il': 'music', 'Hidabroot.il': 'religious',
+    'VivaIstanbul.il': 'entertainment', 'VivaTelenovelas.il': 'entertainment', 'HalaTV.il': 'other', 'RTGint.il': 'other'
   };
   var SPORT_NAME = /sport|ספורט|\bsports?\b|football|soccer|nba|ufc|racing|golf|tennis|eurosport|espn|\bone ?2?\b/i;
   function groupOf(ch) {
