@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>שידור חי</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div></div>
+
+  <header id="topbar">
+    <div class="brand"><span class="brand-dot"></span>שידור<b>חי</b></div>
+    <nav class="top-actions">
+      <button class="top-btn" data-action="country"><span id="country-flag">🌍</span><span id="country-name">בחירת מדינה</span></button>
+      <button class="top-btn" data-action="preview"><span>👁</span><span id="preview-label">תצוגה מקדימה: פועלת</span></button>
+      <button class="top-btn" data-action="refresh"><span>⟳</span><span>רענון</span></button>
+    </nav>
+    <div id="clock">--:--</div>
+  </header>
+
+  <section id="hero">
+    <div class="hero-info">
+      <div class="hero-kicker"><span class="live-pill"><i></i>LIVE</span><span id="hero-num"></span></div>
+      <h1 id="hero-title">טוען ערוצים…</h1>
+      <div id="hero-tags" class="tags"></div>
+      <p id="hero-sub" class="hero-sub"></p>
+      <div class="hints">
+        <span><kbd>OK</kbd> צפייה</span>
+        <span><kbd class="y">●</kbd> או לחיצה ארוכה על OK — מועדפים</span>
+        <span><kbd>0-9</kbd> מעבר לערוץ</span>
+      </div>
+    </div>
+    <div id="stage">
+      <video id="video" playsinline muted></video>
+      <div id="stage-mono"></div>
+      <img id="stage-logo" alt="">
+      <div id="stage-status"></div>
+      <div id="osd">
+        <div class="osd-num" id="osd-num"></div>
+        <img class="osd-logo" id="osd-logo" alt="">
+        <div class="osd-text">
+          <div class="osd-title" id="osd-title"></div>
+          <div class="osd-meta" id="osd-meta"></div>
+        </div>
+        <div class="osd-keys"><span>▲▼ החלפת ערוץ</span><span>חזור — לרשימה</span></div>
+      </div>
+      <div id="numentry"></div>
+    </div>
+  </section>
+
+  <main id="rows-viewport"><div id="rows"></div></main>
+
+  <div id="country-overlay" class="overlay hidden">
+    <div class="overlay-head"><h2>בחירת מדינה</h2><p>הרשימה מתעדכנת אוטומטית מהמאגר הפתוח</p></div>
+    <div id="country-grid"></div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script src="vendor/hls.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

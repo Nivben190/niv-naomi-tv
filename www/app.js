@@ -1,0 +1,727 @@
+/* Live TV — smart-TV front end for iptv-org public playlists.
+ * Everything is loaded at runtime: the country list and each country's channels,
+ * so new channels/countries appear without rebuilding the app. */
+(function () {
+  'use strict';
+
+  // ---------- config ----------
+  var API = 'https://iptv-org.github.io/api/countries.json';
+  var PLAYLIST = function (code) { return 'https://iptv-org.github.io/iptv/countries/' + code.toLowerCase() + '.m3u'; };
+  var FLAG = function (code) { return 'https://flagcdn.com/w160/' + code.toLowerCase() + '.png'; };
+  var DEFAULT_COUNTRY = 'IL';
+  var PREVIEW_DELAY = 600;   // ms of focus before the hero preview starts
+  var STALL_TIMEOUT = 8000;  // ms without playback before trying the next source
+
+  var CAT_HE = {
+    general: 'כללי', news: 'חדשות', entertainment: 'בידור', kids: 'ילדים', music: 'מוזיקה',
+    sports: 'ספורט', movies: 'סרטים', series: 'סדרות', religious: 'דת', documentary: 'תעודה',
+    education: 'חינוך', culture: 'תרבות', lifestyle: 'לייף סטייל', legislative: 'כנסת ופרלמנט',
+    business: 'כלכלה', comedy: 'קומדיה', cooking: 'בישול', travel: 'טיולים', science: 'מדע',
+    family: 'משפחה', animation: 'אנימציה', classic: 'קלאסי', auto: 'רכב', outdoor: 'טבע ושטח',
+    shop: 'קניות', relax: 'רגיעה', weather: 'מזג אוויר', public: 'ציבורי', undefined: 'אחר'
+  };
+
+  // ---------- platform ----------
+  var isTizen = typeof window.tizen !== 'undefined';
+  var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK_TIZEN: 10009, BACK_ESC: 27, BACKSPACE: 8,
+            CH_UP: 427, CH_DOWN: 428, YELLOW: 405, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19, INFO: 457, F: 70 };
+  if (isTizen) {
+    try {
+      ['ChannelUp', 'ChannelDown', 'ColorF2Yellow', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'Info',
+       '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (k) { tizen.tvinputdevice.registerKey(k); });
+    } catch (e) {}
+  }
+
+  // ---------- storage ----------
+  function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var settings = load('tv.settings', { country: DEFAULT_COUNTRY, preview: true });
+  var favs = load('tv.favs', []);       // channel keys
+  var recent = load('tv.recent', []);   // channel keys, newest first
+
+  // ---------- state ----------
+  var all = [];          // channels of current country
+  var rows = [];         // {title, sub, items}
+  var dead = {};         // key -> true for this session
+  var countries = [];
+  var focus = { zone: 'rows', r: 0, c: 0, top: 0 };
+  var mode = 'browse';   // browse | player | country
+  var current = null;    // playing channel
+  var currentList = null;
+  var countryFocus = 0;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $('video'), stage = $('stage'), rowsEl = $('rows');
+
+  // ---------- scale 1920x1080 stage to screen ----------
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    var app = $('app');
+    app.style.transform = 'scale(' + s + ')';
+    app.style.left = ((window.innerWidth - 1920 * s) / 2) + 'px';
+    app.style.top = ((window.innerHeight - 1080 * s) / 2) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  // ---------- clock ----------
+  function tick() {
+    var d = new Date(), t;
+    try { t = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false }); }
+    catch (e) { t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    $('clock').textContent = t;
+  }
+  tick(); setInterval(tick, 10000);
+
+  // ---------- helpers ----------
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  function initials(n) {
+    var w = n.replace(/[!-\/:-@\[-`{-~]/g, ' ').trim().split(/\s+/);
+    var num = n.match(/\d+/);
+    if (num) return ((w[0] || '').charAt(0) + num[0]).toUpperCase().slice(0, 4);
+    return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
+  }
+  function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+  var toastT;
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2200); }
+
+  function fetchText(url, timeout) {
+    return new Promise(function (res, rej) {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true); x.timeout = timeout || 20000;
+      x.onload = function () { var ok = (x.status >= 200 && x.status < 300) || (x.status === 0 && x.responseText); if (ok) res(x.responseText); else rej(new Error('HTTP ' + x.status)); };
+      x.onerror = x.ontimeout = function () { rej(new Error('network')); };
+      x.send();
+    });
+  }
+  // stale-while-revalidate cache in localStorage
+  function cached(key, url, onUpdate) {
+    var c = load(key, null);
+    var p = fetchText(url).then(function (txt) {
+      if (!c || c.t !== txt) { save(key, { t: txt, at: Date.now() }); if (c && onUpdate) onUpdate(txt); }
+      return txt;
+    });
+    return c ? Promise.resolve(c.t) : p;
+  }
+
+  // ---------- M3U parsing ----------
+  function parseM3U(text) {
+    var lines = text.split(/\r?\n/), map = {}, order = [], meta = null;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].trim();
+      if (!l) continue;
+      if (l.indexOf('#EXTINF') === 0) {
+        var attrs = {}, re = /([\w-]+)="([^"]*)"/g, m;
+        while ((m = re.exec(l))) attrs[m[1]] = m[2];
+        var title = l.slice(l.lastIndexOf(',') + 1).trim();
+        meta = { attrs: attrs, title: title };
+      } else if (l[0] !== '#' && meta) {
+        var raw = meta.title;
+        var name = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '').trim() || raw;
+        var id = (meta.attrs['tvg-id'] || '').split('@')[0];
+        var key = id || name.toLowerCase();
+        var cats = (meta.attrs['group-title'] || 'Undefined').split(';').map(function (s) { return s.trim().toLowerCase(); });
+        var q = (raw.match(/\((\d{3,4}p)\)/) || [])[1] || '';
+        var flags = [];
+        if (/geo-blocked/i.test(raw)) flags.push('חסום גאוגרפית');
+        if (/not 24\/7/i.test(raw)) flags.push('לא 24/7');
+        if (!map[key]) {
+          map[key] = { key: key, name: name, logo: meta.attrs['tvg-logo'] || '', cats: cats, sources: [], quality: q, flags: flags };
+          order.push(key);
+        }
+        map[key].sources.push(l);
+        if (!map[key].logo && meta.attrs['tvg-logo']) map[key].logo = meta.attrs['tvg-logo'];
+        meta = null;
+      }
+    }
+    return order.map(function (k, i) { var c = map[k]; c.num = i + 1; return c; });
+  }
+
+  // ---------- rows ----------
+  function byKey(k) { for (var i = 0; i < all.length; i++) if (all[i].key === k) return all[i]; return null; }
+  function buildRows() {
+    rows = [];
+    var f = favs.map(byKey).filter(Boolean);
+    var r = recent.map(byKey).filter(Boolean);
+    if (f.length) rows.push({ title: '★ המועדפים שלי', items: f });
+    if (r.length) rows.push({ title: 'נצפו לאחרונה', items: r.slice(0, 12) });
+    rows.push({ title: 'כל הערוצים', items: all });
+    var cats = {};
+    all.forEach(function (ch) { ch.cats.forEach(function (c) { (cats[c] = cats[c] || []).push(ch); }); });
+    Object.keys(cats).sort(function (a, b) { return cats[b].length - cats[a].length; }).forEach(function (c) {
+      if (c === 'undefined' && Object.keys(cats).length > 1 && cats[c].length === all.length) return;
+      rows.push({ title: CAT_HE[c] || c, items: cats[c] });
+    });
+  }
+
+  function cardHTML(ch) {
+    var logo = ch.logo
+      ? '<img loading="lazy" src="' + esc(ch.logo) + '" onerror="this.parentNode.innerHTML=\'<span class=mono>' + esc(initials(ch.name)) + '</span>\'">'
+      : '<span class="mono">' + esc(initials(ch.name)) + '</span>';
+    var cls = 'card' + (favs.indexOf(ch.key) >= 0 ? ' is-fav' : '') + (dead[ch.key] ? ' dead' : '') + (current && current.key === ch.key ? ' playing-now' : '');
+    var bg = ch.logo ? '' : ' style="background:linear-gradient(135deg,hsl(' + hue(ch.name) + ',55%,32%),hsl(' + (hue(ch.name) + 40) % 360 + ',60%,18%))"';
+    return '<div class="' + cls + '" data-k="' + esc(ch.key) + '"' + bg + '><span class="num">' + ch.num + '</span><span class="star">★</span><div class="logo">' + logo + '</div><div class="name">' + esc(ch.name) + '</div></div>';
+  }
+
+  var rendered = {};
+  function renderRows() {
+    rendered = {};
+    if (!rows.length || !all.length) { rowsEl.innerHTML = '<div class="empty">לא נמצאו ערוצים למדינה הזו. נסו מדינה אחרת מהתפריט העליון.</div>'; return; }
+    rowsEl.innerHTML = rows.map(function (row, i) {
+      return '<section class="row" data-r="' + i + '"><div class="row-title">' + esc(row.title) + ' <small>' + row.items.length + '</small></div><div class="track"></div></section>';
+    }).join('');
+    ensureRendered();
+  }
+  // only fill tracks near the focused row (keeps big countries fast on TV hardware)
+  function ensureRendered() {
+    var secs = rowsEl.children;
+    for (var i = 0; i < rows.length; i++) {
+      var near = Math.abs(i - focus.r) <= 2;
+      if (near && !rendered[i]) { secs[i].querySelector('.track').innerHTML = rows[i].items.map(cardHTML).join(''); rendered[i] = true; }
+      else if (!near && rendered[i]) { secs[i].querySelector('.track').innerHTML = ''; rendered[i] = false; }
+    }
+  }
+  function refreshCards() { rendered = {}; ensureRendered(); applyFocus(); }
+
+  // ---------- focus ----------
+  var STEP = 256 + 22, ROW_H = 226;
+  function focusedChannel() { var row = rows[focus.r]; return row && row.items[focus.c]; }
+
+  function applyFocus() {
+    each('.focus', function (el) { el.classList.remove('focus'); });
+    each('.row.active', function (el) { el.classList.remove('active'); });
+    if (focus.zone === 'top') {
+      document.querySelectorAll('.top-btn')[focus.top].classList.add('focus');
+      return;
+    }
+    if (!rows.length) return;
+    ensureRendered();
+    rowsEl.style.transform = 'translateY(' + (-focus.r * ROW_H) + 'px)';
+    var sec = rowsEl.children[focus.r]; if (!sec) return;
+    sec.classList.add('active');
+    var track = sec.querySelector('.track');
+    var off = Math.max(0, focus.c - 1) * STEP;
+    track.style.transform = 'translateX(' + off + 'px)';   // RTL: item 0 sits at the right edge
+    var card = track.children[focus.c]; if (card) card.classList.add('focus');
+    showHero(focusedChannel());
+  }
+
+  var previewT;
+  function showHero(ch) {
+    if (!ch) return;
+    $('hero-title').textContent = ch.name;
+    $('hero-num').textContent = 'ערוץ ' + ch.num;
+    var tags = ch.cats.map(function (c) { return '<span class="tag">' + esc(CAT_HE[c] || c) + '</span>'; });
+    if (ch.quality) tags.push('<span class="tag">' + ch.quality + '</span>');
+    if (favs.indexOf(ch.key) >= 0) tags.push('<span class="tag fav">★ מועדף</span>');
+    $('hero-tags').innerHTML = tags.join('');
+    $('hero-sub').textContent = dead[ch.key] ? 'השידור לא היה זמין בניסיון האחרון' : (ch.flags.join(' · ') || (ch.sources.length > 1 ? ch.sources.length + ' מקורות שידור' : ''));
+    if (mode !== 'browse') return;
+    warm(ch); warmAround(rows[focus.r] && rows[focus.r].items, ch);
+    clearTimeout(previewT);
+    if (current && current.key === ch.key) return;
+    setStageLogo(ch);
+    if (settings.preview) previewT = setTimeout(function () { play(ch, rows[focus.r].items, true); }, PREVIEW_DELAY);
+    else stopPlayback();
+  }
+  function setStageLogo(ch) {
+    var img = $('stage-logo'), mono = $('stage-mono');
+    stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
+    if (ch.logo) { img.src = ch.logo; img.style.display = ''; mono.textContent = ''; }
+    else { img.style.display = 'none'; mono.textContent = initials(ch.name); }
+    img.onerror = function () { img.style.display = 'none'; mono.textContent = initials(ch.name); };
+    stage.classList.remove('playing');
+  }
+
+  // ---------- playback ----------
+  // ===== playback, tuned for fast zapping =====
+  // 1. one long-lived hls.js instance (no teardown/re-init between channels)
+  // 2. last frame stays on screen (dimmed) until the new channel's first frame — no black flash
+  // 3. no bandwidth probe before start; short timeouts so a dead source fails over in seconds
+  // 4. neighbours are pre-warmed: DNS/TLS/redirects resolved before you press the key
+  // 5. the source that worked last time is tried first
+  // 6. rapid presses only show the banner; the stream starts once you stop on a channel
+  var HLS_CFG = {
+    enableWorker: true, lowLatencyMode: false, autoStartLoad: false,
+    startLevel: -1, testBandwidth: false, abrEwmaDefaultEstimate: 4000000,
+    startFragPrefetch: true, maxBufferLength: 12, backBufferLength: 6,
+    manifestLoadingTimeOut: 5000, manifestLoadingMaxRetry: 1,
+    levelLoadingTimeOut: 5000, levelLoadingMaxRetry: 1,
+    fragLoadingTimeOut: 7000, fragLoadingMaxRetry: 2
+  };
+  // playlists fetched by the pre-warm are handed straight to hls.js (live playlists can't use the HTTP cache)
+  var plCache = {};   // url -> {text, url, t}
+  function CachedLoader(cfg) { this.inner = new Hls.DefaultConfig.loader(cfg); this.stats = this.inner.stats; this.context = null; }
+  CachedLoader.prototype.load = function (ctx, cfg, cb) {
+    var c = plCache[ctx.url], maxAge = ctx.type === 'manifest' ? 60000 : 8000;
+    if (c && Date.now() - c.t < maxAge) {
+      delete plCache[ctx.url];                 // use once; hls.js refreshes live playlists from the network
+      var st = this.stats, now = (window.performance && performance.now()) || Date.now();
+      st.loading.start = st.loading.first = st.loading.end = now;
+      st.loaded = st.total = c.text.length;
+      this.context = ctx;
+      setTimeout(function () { cb.onSuccess({ url: c.url, data: c.text }, st, ctx, null); }, 0);
+      return;
+    }
+    this.inner.load(ctx, cfg, cb); this.context = ctx; this.stats = this.inner.stats;
+  };
+  CachedLoader.prototype.abort = function () { this.inner.abort(); };
+  CachedLoader.prototype.destroy = function () { this.inner.destroy(); };
+  CachedLoader.prototype.getResponseHeader = function (n) { return this.inner.getResponseHeader ? this.inner.getResponseHeader(n) : null; };
+  CachedLoader.prototype.getCacheAge = function () { return this.inner.getCacheAge ? this.inner.getCacheAge() : null; };
+
+  var hls = null, stallT, order = [], srcPos = 0, usedResolved = false;
+  var goodSrc = load('tv.goodSrc', {});     // channel key -> source url that last worked
+  var resolved = {};                         // url -> {u: final url after redirects, t: time}
+  var warming = {};
+  var RESOLVE_TTL = 10 * 60 * 1000;
+  var isM3U8 = function (u) { return /\.m3u8?(\?|$)/i.test(u); };
+  var hlsOK = !!(window.Hls && Hls.isSupported()) && !isTizen; // Tizen plays HLS natively (hardware)
+  if (hlsOK) HLS_CFG.pLoader = CachedLoader;
+
+  function sourcesFor(ch) {
+    var g = goodSrc[ch.key], list = ch.sources.slice();
+    var i = list.indexOf(g);
+    if (i > 0) { list.splice(i, 1); list.unshift(g); }
+    return list;
+  }
+  function finalUrl(u) { var r = resolved[u]; return r && Date.now() - r.t < RESOLVE_TTL ? r.u : null; }
+
+  // pre-warm a channel: resolve redirects, then pull the exact playlist + first segment
+  // the player will ask for, so they come from the HTTP cache when you switch
+  var MAX_START_BW = 3500000;           // start at <=3.5 Mbps for a fast first frame; ABR climbs after
+  var variantFor = {};                  // master url -> chosen variant url
+  function abs(base, rel) { try { return new URL(rel, base).href; } catch (e) { return rel; } }
+  function get(u, bin, cb) {
+    var x = new XMLHttpRequest();
+    x.open('GET', u, true); x.timeout = 6000;
+    if (bin) x.responseType = 'arraybuffer';
+    x.onload = function () { cb(x.status === 200 ? x : null); };
+    x.onerror = x.ontimeout = function () { cb(null); };
+    x.send();
+  }
+  function pickVariant(text, base) {
+    var lines = text.split(/\r?\n/), v = [];
+    for (var i = 0; i < lines.length; i++) {
+      var m = /^#EXT-X-STREAM-INF:.*?BANDWIDTH=(\d+)/.exec(lines[i]);
+      if (m) { var j = i + 1; while (j < lines.length && (!lines[j] || lines[j][0] === '#')) j++; if (lines[j]) v.push({ bw: +m[1], u: abs(base, lines[j].trim()) }); }
+    }
+    if (!v.length) return null;
+    v.sort(function (a, b) { return a.bw - b.bw; });
+    var best = v[0];
+    v.forEach(function (x) { if (x.bw <= MAX_START_BW) best = x; });
+    return best.u;
+  }
+  function warmMedia(text, base) {
+    var lines = text.split(/\r?\n/), segs = [], init = null, ended = /#EXT-X-ENDLIST/.test(text);
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].trim();
+      var m = /^#EXT-X-MAP:.*URI="([^"]+)"/.exec(l); if (m) init = abs(base, m[1]);
+      if (l && l[0] !== '#') segs.push(abs(base, l));
+    }
+    if (init) get(init, true, function () {});
+    var seg = ended ? segs[0] : segs[Math.max(0, segs.length - 3)]; // where hls.js starts (live: 3 from the edge)
+    if (seg) get(seg, true, function () {});
+  }
+  var lastDeep = {};
+  function warm(ch, deep) {
+    if (!ch) return;
+    var u = sourcesFor(ch)[0];
+    if (!u || warming[u] || (!deep && finalUrl(u))) return;
+    if (deep && Date.now() - (lastDeep[u] || 0) < 5000) return;   // at most once per 5s per channel
+    if (deep) lastDeep[u] = Date.now();
+    warming[u] = 1;
+    try {
+      get(finalUrl(u) || u, false, function (x) {
+        delete warming[u];
+        if (!x || !/#EXTM3U/.test(x.responseText)) return;
+        var base = x.responseURL || u;
+        resolved[u] = { u: base, t: Date.now() };
+        if (!deep) return;
+        plCache[base] = { text: x.responseText, url: base, t: Date.now() };
+        var vu = pickVariant(x.responseText, base);
+        if (vu) {
+          variantFor[base] = vu;
+          get(vu, false, function (y) {
+            if (!y) return;
+            plCache[vu] = { text: y.responseText, url: y.responseURL || vu, t: Date.now() };
+            warmMedia(y.responseText, y.responseURL || vu);
+          });
+        } else warmMedia(x.responseText, base);
+      });
+    } catch (e) { delete warming[u]; }
+  }
+  function warmAround(list, ch, deep) {
+    if (!list || !ch) return;
+    var i = list.indexOf(ch), n = list.length;
+    if (i < 0 || n < 2) return;
+    warm(list[(i + 1) % n], deep); warm(list[(i - 1 + n) % n], deep);
+  }
+  // while watching, keep the neighbours' warm data fresh (live playlists move on)
+  var deepT;
+  function keepWarm() {
+    clearInterval(deepT);
+    deepT = setInterval(function () { if (mode === 'player' && current && !document.hidden) warmAround(currentList, current, true); }, 6000);
+  }
+
+  function killHls() { if (hls) { try { hls.destroy(); } catch (e) {} hls = null; } }
+  function stopPlayback() {
+    clearTimeout(stallT);
+    killHls();
+    video.removeAttribute('src'); try { video.load(); } catch (e) {}
+    video.classList.remove('on', 'switching'); stage.classList.remove('playing');
+    current = null;
+  }
+  function status(msg) { var s = $('stage-status'); s.textContent = msg || ''; s.classList.toggle('show', !!msg); }
+
+  function play(ch, list, preview) {
+    clearTimeout(stallT);
+    var hadFrame = video.classList.contains('on');
+    current = ch; currentList = list || all;
+    order = sourcesFor(ch); srcPos = 0;
+    video.muted = !!preview;
+    if (hadFrame) { video.classList.add('switching'); }   // keep last frame, dimmed
+    else setStageLogo(ch);
+    markPlaying();
+    trySource();
+  }
+  function trySource() {
+    var ch = current; if (!ch) return;
+    var orig = order[srcPos], fin = finalUrl(orig);
+    var url = fin || orig; usedResolved = !!fin;
+    clearTimeout(stallT);
+    stallT = setTimeout(failSource, STALL_TIMEOUT);
+    if (isM3U8(orig) && hlsOK) {
+      if (!hls) {
+        hls = new Hls(HLS_CFG);
+        hls.on(Hls.Events.ERROR, function (_, d) { if (d.fatal) failSource(); });
+        hls.on(Hls.Events.MANIFEST_PARSED, function (_, d) {
+          // start on the same variant the pre-warm fetched (or <=3.5 Mbps), then let ABR adapt
+          var lv = d.levels || hls.levels || [], want = variantFor[hls.url], idx = -1, best = 0;
+          for (var i = 0; i < lv.length; i++) {
+            var lu = lv[i].url && (lv[i].url[0] || lv[i].url);
+            if (want && lu === want) { idx = i; break; }
+            if (lv[i].bitrate <= MAX_START_BW) best = i;
+          }
+          if (lv.length > 1) hls.startLevel = idx >= 0 ? idx : best;
+          hls.startLoad(-1);
+        });
+        hls.attachMedia(video);
+      } else {
+        try { hls.stopLoad(); } catch (e) {}
+      }
+      hls.loadSource(url);
+    } else if (isM3U8(orig) && !video.canPlayType('application/vnd.apple.mpegurl') && !isTizen) {
+      failSource(); return;
+    } else {
+      killHls();
+      video.src = url;
+    }
+    var p = video.play(); if (p && p.catch) p.catch(function () {});
+  }
+  function failSource() {
+    if (!current) return;
+    killHls();                                  // a fatal error leaves hls.js unusable — rebuild next time
+    if (usedResolved) { delete resolved[order[srcPos]]; trySource(); return; } // redirect target expired: retry original
+    if (goodSrc[current.key] === order[srcPos]) { delete goodSrc[current.key]; save('tv.goodSrc', goodSrc); }
+    srcPos++;
+    if (srcPos < order.length) { trySource(); return; }
+    clearTimeout(stallT);
+    video.classList.remove('switching', 'on'); stage.classList.remove('playing');
+    setStageLogo(current);
+    dead[current.key] = true;
+    status('השידור לא זמין כרגע');
+    if (mode === 'player') toast('הערוץ "' + current.name + '" לא זמין כרגע');
+    refreshCards();
+  }
+  video.addEventListener('playing', function () {
+    clearTimeout(stallT); status('');
+    video.classList.remove('switching');
+    video.classList.add('on'); stage.classList.add('playing');
+    if (!current) return;
+    delete dead[current.key];
+    if (goodSrc[current.key] !== order[srcPos]) { goodSrc[current.key] = order[srcPos]; save('tv.goodSrc', goodSrc); }
+    if (mode === 'player') { warmAround(currentList, current, true); keepWarm(); }
+  });
+  video.addEventListener('error', function () { if (!hls && current && video.getAttribute('src')) failSource(); });
+  video.addEventListener('waiting', function () { if (mode === 'player' && !video.classList.contains('switching')) status('טוען…'); });
+
+  function markPlaying() {
+    each('.card', function (el) { el.classList.toggle('playing-now', !!current && el.getAttribute('data-k') === current.key); });
+  }
+
+  function enterPlayer(ch, list) {
+    clearTimeout(previewT);
+    if (!current || current.key !== ch.key) play(ch, list, false);
+    else { currentList = list; video.muted = false; }
+    mode = 'player'; document.body.classList.add('player');
+    warmAround(list, ch, true); keepWarm();
+    recent = [ch.key].concat(recent.filter(function (k) { return k !== ch.key; })).slice(0, 20);
+    save('tv.recent', recent);
+    showOSD();
+  }
+  function exitPlayer() {
+    mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
+    clearInterval(deepT);
+    video.muted = true;
+    var hadRecent = rows.some(function (r) { return r.title === 'נצפו לאחרונה'; });
+    var key = focusedChannel() && focusedChannel().key, title = rows[focus.r] && rows[focus.r].title;
+    buildRows();
+    if (!hadRecent) { // keep focus on the same row after "recently watched" appears
+      for (var i = 0; i < rows.length; i++) if (rows[i].title === title) { focus.r = i; break; }
+    }
+    renderRows();
+    var idx = rows[focus.r].items.findIndex ? rows[focus.r].items.findIndex(function (c) { return c.key === key; }) : -1;
+    if (idx >= 0) focus.c = idx;
+    applyFocus();
+  }
+  var osdT;
+  function showOSD(ch) {
+    ch = ch || current; if (!ch) return;
+    $('osd-num').textContent = ch.num;
+    $('osd-title').textContent = ch.name;
+    var cats = ch.cats.map(function (c) { return CAT_HE[c] || c; }).join(' · ');
+    $('osd-meta').textContent = cats + (ch.quality ? ' · ' + ch.quality : '') + (favs.indexOf(ch.key) >= 0 ? ' · ★ מועדף' : '');
+    var l = $('osd-logo'); if (ch.logo) { l.src = ch.logo; l.style.visibility = ''; } else l.style.visibility = 'hidden';
+    $('osd').classList.add('show');
+    clearTimeout(osdT); osdT = setTimeout(function () { $('osd').classList.remove('show'); }, 4500);
+  }
+  var zapT, lastZap = 0, pending = null;
+  function zap(dir) {
+    var list = currentList || all; if (!list.length) return;
+    var base = pending || current; if (!base) return;
+    var i = list.indexOf(base);
+    var next = list[(i + dir + list.length) % list.length];
+    pending = next;
+    showOSD(next);                                   // banner updates instantly on every press
+    clearTimeout(zapT);
+    var now = Date.now(), burst = now - lastZap < 350; lastZap = now;
+    var go = function () {
+      pending = null;
+      play(next, list, false);
+      recent = [next.key].concat(recent.filter(function (k) { return k !== next.key; })).slice(0, 20);
+      save('tv.recent', recent);
+    };
+    if (burst) zapT = setTimeout(go, 280); else go(); // single press: start immediately
+  }
+
+  // ---------- number entry ----------
+  var numBuf = '', numT;
+  function digit(d) {
+    numBuf = (numBuf + d).slice(-4);
+    var n = $('numentry'); n.textContent = numBuf; n.classList.add('show');
+    clearTimeout(numT);
+    numT = setTimeout(function () {
+      n.classList.remove('show');
+      var ch = all[parseInt(numBuf, 10) - 1]; numBuf = '';
+      if (!ch) { toast('אין ערוץ במספר הזה'); return; }
+      if (mode === 'player') { play(ch, all, false); showOSD(); }
+      else { focus = { zone: 'rows', r: rows.findIndex(function (r) { return r.items === all; }), c: ch.num - 1, top: 0 }; applyFocus(); enterPlayer(ch, all); }
+    }, 1400);
+  }
+
+  // ---------- favorites ----------
+  function toggleFav(ch) {
+    if (!ch) return;
+    var i = favs.indexOf(ch.key);
+    if (i >= 0) { favs.splice(i, 1); toast('הוסר מהמועדפים'); } else { favs.unshift(ch.key); toast('★ נוסף למועדפים'); }
+    save('tv.favs', favs);
+    if (mode === 'player') { showOSD(); return; }
+    var key = ch.key, hadFavRow = rows[0] && rows[0].title.indexOf('★') === 0;
+    var title = rows[focus.r].title;
+    buildRows(); renderRows();
+    var hasFavRow = rows[0] && rows[0].title.indexOf('★') === 0;
+    if (title.indexOf('★') !== 0) {
+      for (var r = 0; r < rows.length; r++) if (rows[r].title === title) { focus.r = r; break; }
+    } else if (!hasFavRow) { focus.r = 0; focus.c = 0; }
+    else focus.c = Math.min(focus.c, rows[focus.r].items.length - 1);
+    applyFocus();
+  }
+
+  // ---------- countries ----------
+  // real flag image (TV fonts often lack emoji flags); falls back to the emoji
+  function flagHTML(c) {
+    return '<img class="flag" src="' + FLAG(c.code) + '" alt="" onerror="this.outerHTML=\'<span class=flag-e>' + (c.flag || '') + '</span>\'">';
+  }
+  function countryName(c) {
+    try { if (window.Intl && Intl.DisplayNames) return new Intl.DisplayNames(['he'], { type: 'region' }).of(c.code) || c.name; } catch (e) {}
+    return c.name;
+  }
+  function setCountryLabel() {
+    var c = countries.filter(function (x) { return x.code === settings.country; })[0];
+    $('country-flag').innerHTML = flagHTML(c || { code: settings.country, flag: '🌍' });
+    $('country-name').textContent = c ? countryName(c) : settings.country;
+  }
+  function loadCountries() {
+    return cached('tv.cache.countries', API).then(function (txt) {
+      var list = JSON.parse(txt);
+      list.forEach(function (c) { c.he = countryName(c); });
+      var recentC = load('tv.recentCountries', []);
+      list.sort(function (a, b) {
+        var ra = recentC.indexOf(a.code), rb = recentC.indexOf(b.code);
+        if (ra >= 0 || rb >= 0) return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
+        return a.he.localeCompare(b.he, 'he');
+      });
+      countries = list; setCountryLabel();
+    }).catch(function () {});
+  }
+  var COLS = 6, CROW = 102;
+  function openCountries() {
+    if (!countries.length) { toast('רשימת המדינות עדיין נטענת…'); loadCountries(); return; }
+    mode = 'country';
+    var g = $('country-grid');
+    g.innerHTML = '<div id="country-inner">' + countries.map(function (c) {
+      return '<div class="cty' + (c.code === settings.country ? ' cur' : '') + '"><span class="f">' + flagHTML(c) + '</span><span>' + esc(c.he) + '</span></div>';
+    }).join('') + '</div>';
+    countryFocus = Math.max(0, countries.findIndex(function (c) { return c.code === settings.country; }));
+    $('country-overlay').classList.remove('hidden');
+    applyCountryFocus();
+  }
+  function applyCountryFocus() {
+    var inner = $('country-inner'), items = inner.children;
+    for (var i = 0; i < items.length; i++) items[i].classList.toggle('focus', i === countryFocus);
+    var row = Math.floor(countryFocus / COLS);
+    inner.style.transform = 'translateY(' + (-Math.max(0, row - 2) * CROW) + 'px)';
+  }
+  function closeCountries() { mode = 'browse'; $('country-overlay').classList.add('hidden'); applyFocus(); }
+  function chooseCountry(c) {
+    var rc = load('tv.recentCountries', []);
+    rc = [c.code].concat(rc.filter(function (x) { return x !== c.code; })).slice(0, 6);
+    save('tv.recentCountries', rc);
+    settings.country = c.code; save('tv.settings', settings);
+    closeCountries(); setCountryLabel();
+    loadChannels();
+  }
+
+  // ---------- load channels ----------
+  function loadChannels() {
+    stopPlayback(); dead = {};
+    $('hero-title').textContent = 'טוען ערוצים…'; $('hero-tags').innerHTML = ''; $('hero-sub').textContent = '';
+    rowsEl.innerHTML = '';
+    var code = settings.country;
+    return cached('tv.cache.pl.' + code, PLAYLIST(code), function (fresh) {
+      if (settings.country !== code || mode === 'player') return;
+      all = parseM3U(fresh); buildRows(); renderRows(); applyFocus(); toast('רשימת הערוצים עודכנה');
+    }).then(function (txt) {
+      all = parseM3U(txt);
+      buildRows();
+      focus = { zone: 'rows', r: 0, c: 0, top: 0 };
+      renderRows(); applyFocus();
+      if (!all.length) { $('hero-title').textContent = 'אין ערוצים'; }
+    }).catch(function () {
+      $('hero-title').textContent = 'אין חיבור';
+      $('hero-sub').textContent = 'לא הצלחתי לטעון את רשימת הערוצים. בדקו את החיבור לאינטרנט ולחצו "רענון".';
+      all = []; rows = []; renderRows();
+      focus = { zone: 'top', r: 0, c: 0, top: 2 }; applyFocus();
+    });
+  }
+
+  // ---------- top actions ----------
+  function topAction(i) {
+    var a = document.querySelectorAll('.top-btn')[i].getAttribute('data-action');
+    if (a === 'country') openCountries();
+    if (a === 'preview') {
+      settings.preview = !settings.preview; save('tv.settings', settings);
+      $('preview-label').textContent = 'תצוגה מקדימה: ' + (settings.preview ? 'פועלת' : 'כבויה');
+      if (!settings.preview) { stopPlayback(); var ch = focusedChannel(); if (ch) setStageLogo(ch); }
+    }
+    if (a === 'refresh') { localStorage.removeItem('tv.cache.pl.' + settings.country); loadChannels(); toast('מרענן…'); }
+  }
+  $('preview-label').textContent = 'תצוגה מקדימה: ' + (settings.preview ? 'פועלת' : 'כבויה');
+
+  // ---------- back (also called by the Android wrapper) ----------
+  window.tvBack = function () {
+    if (mode === 'player') { exitPlayer(); return true; }
+    if (mode === 'country') { closeCountries(); return true; }
+    if (focus.zone === 'top') { focus.zone = 'rows'; applyFocus(); return true; }
+    if (focus.r > 0 || focus.c > 0) { focus.r = 0; focus.c = 0; applyFocus(); return true; }
+    if (isTizen) { try { tizen.application.getCurrentApplication().exit(); } catch (e) {} return true; }
+    return false; // let the platform close the app
+  };
+
+  // ---------- keys ----------
+  var okDownAt = 0, okLongT = null, okConsumed = false;
+  function onOK() {
+    if (mode === 'country') { chooseCountry(countries[countryFocus]); return; }
+    if (mode === 'player') { showOSD(); return; }
+    if (focus.zone === 'top') { topAction(focus.top); return; }
+    var ch = focusedChannel(); if (ch) enterPlayer(ch, rows[focus.r].items);
+  }
+
+  // native wrappers forward keys the WebView doesn't deliver (channel +/-, colour keys, media)
+  window.tvKey = function (code) { handleKey({ keyCode: code, repeat: false, preventDefault: function () {} }); };
+  document.addEventListener('keydown', handleKey);
+  function handleKey(e) {
+    var k = e.keyCode;
+    if (k === K.ENTER) {
+      e.preventDefault();
+      if (e.repeat || okDownAt) return;
+      okDownAt = Date.now(); okConsumed = false;
+      okLongT = setTimeout(function () {
+        okConsumed = true;
+        if (mode === 'browse' && focus.zone === 'rows') toggleFav(focusedChannel());
+        else if (mode === 'player') toggleFav(current);
+      }, 700);
+      return;
+    }
+    if (k === K.BACK_TIZEN || k === K.BACK_ESC || k === K.BACKSPACE) { e.preventDefault(); window.tvBack(); return; }
+    if (k >= 48 && k <= 57 && mode !== 'country') { digit(k - 48); return; }
+    if (k >= 96 && k <= 105 && mode !== 'country') { digit(k - 96); return; }
+    if (k === K.YELLOW || k === K.F) { toggleFav(mode === 'player' ? current : focusedChannel()); return; }
+    if (k === K.PLAY_PAUSE || k === K.PLAY || k === K.PAUSE) { if (video.paused) video.play(); else video.pause(); return; }
+
+    if (mode === 'country') {
+      e.preventDefault();
+      var n = countries.length;
+      if (k === K.LEFT) countryFocus = Math.min(n - 1, countryFocus + 1);       // RTL
+      if (k === K.RIGHT) countryFocus = Math.max(0, countryFocus - 1);
+      if (k === K.DOWN) countryFocus = Math.min(n - 1, countryFocus + COLS);
+      if (k === K.UP) countryFocus = Math.max(0, countryFocus - COLS);
+      applyCountryFocus(); return;
+    }
+    if (mode === 'player') {
+      e.preventDefault();
+      if (k === K.UP || k === K.CH_UP) zap(-1);
+      else if (k === K.DOWN || k === K.CH_DOWN) zap(1);
+      else showOSD();
+      return;
+    }
+    // browse
+    if ([K.LEFT, K.RIGHT, K.UP, K.DOWN, K.CH_UP, K.CH_DOWN].indexOf(k) < 0) return;
+    e.preventDefault();
+    if (focus.zone === 'top') {
+      var nb = document.querySelectorAll('.top-btn').length;
+      if (k === K.LEFT) focus.top = Math.min(nb - 1, focus.top + 1);
+      if (k === K.RIGHT) focus.top = Math.max(0, focus.top - 1);
+      if (k === K.DOWN && rows.length) focus.zone = 'rows';
+      applyFocus(); return;
+    }
+    if (!rows.length) { focus.zone = 'top'; applyFocus(); return; }
+    var row = rows[focus.r];
+    if (k === K.LEFT) focus.c = Math.min(row.items.length - 1, focus.c + 1);   // RTL: left = next
+    if (k === K.RIGHT) focus.c = Math.max(0, focus.c - 1);
+    if (k === K.DOWN || k === K.CH_DOWN) { if (focus.r < rows.length - 1) { focus.r++; focus.c = Math.min(focus.c, rows[focus.r].items.length - 1); } }
+    if (k === K.UP || k === K.CH_UP) { if (focus.r > 0) { focus.r--; focus.c = Math.min(focus.c, rows[focus.r].items.length - 1); } else focus.zone = 'top'; }
+    applyFocus();
+  }
+  document.addEventListener('keyup', function (e) {
+    if (e.keyCode !== K.ENTER) return;
+    e.preventDefault();
+    clearTimeout(okLongT);
+    var wasDown = okDownAt; okDownAt = 0;
+    if (wasDown && !okConsumed) onOK();
+  });
+  // if the window loses focus mid-press, don't get stuck
+  window.addEventListener('blur', function () { okDownAt = 0; clearTimeout(okLongT); });
+
+  // pause when the TV app goes to background
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { video.pause(); } else if (current) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+  });
+
+  // ---------- boot ----------
+  if (/lite=1/.test(location.search)) document.body.classList.add('lite');
+  loadCountries();
+  loadChannels();
+})();
