@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="שידור חי">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>שידור חי</title>
+<title>Hila TV</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,9 +19,10 @@
   <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div></div>
 
   <header id="topbar">
-    <div class="brand"><span class="brand-dot"></span>שידור<b>חי</b></div>
+    <div class="brand"><span class="brand-dot"></span>Hila <b>TV</b></div>
     <nav class="top-actions">
       <button class="top-btn" data-action="country"><span id="country-flag">🌍</span><span id="country-name">בחירת מדינה</span></button>
+      <button class="top-btn" data-action="guide"><span>☰</span><span>מדריך שידורים</span></button>
       <button class="top-btn" data-action="order"><span>⇅</span><span id="order-label">סידור ערוצים</span></button>
       <button class="top-btn edit-only" data-action="reset"><span>↺</span><span>איפוס סדר</span></button>
       <button class="top-btn" data-action="preview"><span>👁</span><span id="preview-label">תצוגה מקדימה: פועלת</span></button>
@@ -35,6 +36,7 @@
       <div class="hero-kicker"><span class="live-pill"><i></i>LIVE</span><span id="hero-num"></span></div>
       <h1 id="hero-title">טוען ערוצים…</h1>
       <div id="hero-tags" class="tags"></div>
+      <div id="hero-epg" style="display:none"></div>
       <p id="hero-sub" class="hero-sub"></p>
       <div class="hints">
         <span class="k-ok"><kbd>OK</kbd> צפייה</span>
@@ -53,6 +55,7 @@
         <div class="osd-text">
           <div class="osd-title" id="osd-title"></div>
           <div class="osd-meta"><span id="osd-meta"></span> <b id="osd-res"></b></div>
+          <div id="osd-epg"></div>
         </div>
         <div class="osd-keys"><span>▲▼ החלפת ערוץ</span><span>חזור — לרשימה</span></div>
       </div>
@@ -72,6 +75,15 @@
   <div id="country-overlay" class="overlay hidden">
     <div class="overlay-head"><h2>בחירת מדינה</h2><p>הרשימה מתעדכנת אוטומטית מהמאגר הפתוח</p></div>
     <div id="country-grid"></div>
+  </div>
+
+  <div id="guide" class="hidden">
+    <div id="g-detail"></div>
+    <div class="g-grid">
+      <div class="g-headrow"><div class="g-hcol" id="g-hcol"><span id="g-date"></span></div><div id="g-head"></div>
+        <div class="g-btns"><button class="g-earlier">‹</button><button class="g-later">›</button><button class="g-close">✕</button></div></div>
+      <div class="g-scroll"><div id="g-body"></div></div>
+    </div>
   </div>
 
   <div id="toast"></div>

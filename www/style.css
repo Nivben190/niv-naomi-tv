@@ -251,3 +251,111 @@ html.tizen .live-pill i{margin-left:10px}
 html.tizen #country-inner{display:flex;flex-wrap:wrap;gap:0;margin-left:-18px}
 html.tizen .cty{width:calc(16.666% - 18px);margin:0 0 18px 18px}
 html.tizen .cty>*+*{margin-right:16px}
+
+/* ================= TV guide ================= */
+.g-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;margin:10px 0}
+.g-bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+#hero-epg{margin-top:22px;max-width:760px}
+.e-now,.e-next{display:flex;align-items:baseline}
+.e-now>*+*,.e-next>*+*{margin-right:14px}
+.e-lbl{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:.5px;flex:none}
+.e-now .e-t{font-size:32px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px}
+.e-time{font-size:20px;color:var(--dim);font-variant-numeric:tabular-nums;flex:none}
+.e-desc{font-size:20px;line-height:1.45;color:var(--dim);max-height:58px;overflow:hidden;margin-bottom:10px}
+.e-next .e-lbl{color:var(--dim)}
+.e-next .e-t{font-size:22px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:480px}
+.hints{top:470px}
+.card .c-prog{position:absolute;left:0;right:0;bottom:36px;padding:0 12px 5px;font-size:15px;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;background:linear-gradient(0deg,rgba(0,0,0,.55),transparent)}
+.card .c-prog i{position:absolute;right:0;bottom:0;height:3px;background:var(--accent)}
+.card .c-prog span{display:block;overflow:hidden;text-overflow:ellipsis}
+.card .logo{bottom:64px}
+#osd-epg{margin-top:10px;max-width:900px}
+#osd-epg .o-now{font-size:28px}
+#osd-epg .o-now span{color:var(--dim);font-size:22px}
+#osd-epg .o-next{font-size:22px;color:var(--dim)}
+#osd-epg .g-bar{margin:8px 0}
+
+#guide{position:absolute;top:0;right:0;bottom:0;left:0;z-index:20;background:#07080d;padding:30px 60px 0;display:flex;flex-direction:column}
+#guide.hidden{display:none}
+#g-detail{height:300px;flex:none;display:flex;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--line)}
+#g-detail>*+*{margin-right:36px}
+.g-pic{position:relative;width:440px;height:248px;border-radius:18px;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center}
+.g-pic img{width:100%;height:100%;object-fit:cover}
+.g-pic img.lg{width:60%;height:60%;object-fit:contain}
+.g-livebadge{position:absolute;top:12px;right:12px;background:var(--accent);color:#fff;font-weight:800;font-size:16px;letter-spacing:1px;padding:4px 10px;border-radius:6px}
+.g-dtext{flex:1;min-width:0}
+.g-dch{font-size:24px;color:var(--dim)}
+.g-dch u,.g-prog u{text-decoration:none;border:1px solid currentColor;border-radius:5px;padding:0 6px;font-size:.75em;margin-right:6px}
+.g-dtitle{font-size:52px;font-weight:800;line-height:1.1;margin:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-dtime{font-size:24px;color:var(--text)}
+.g-ddesc{font-size:21px;line-height:1.45;color:var(--dim);max-height:62px;overflow:hidden;margin-top:6px}
+.g-grid{position:relative;flex:1;min-height:0}
+.g-headrow{display:flex;height:48px;align-items:center}
+.g-hcol{width:280px;flex:none;font-size:22px;font-weight:700;color:var(--text)}
+#g-head{position:relative;height:48px}
+.g-tick{position:absolute;top:10px;font-size:20px;color:var(--dim);font-variant-numeric:tabular-nums;padding-right:8px;border-right:2px solid var(--line)}
+.g-btns{display:none}
+.g-scroll{position:relative}
+#g-body{position:relative}
+.g-row{display:flex;height:84px}
+.g-ch{width:280px;flex:none;display:flex;align-items:center;padding:6px 0}
+.g-ch>*+*{margin-right:14px}
+.g-tile{width:118px;height:70px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;transition:background .2s}
+.g-tile img{max-width:84%;max-height:76%;object-fit:contain}
+.g-tile i{font-style:normal;font-weight:800;font-size:26px;color:#fff}
+.g-chtext{min-width:0}
+.g-num{display:block;font-size:16px;color:var(--dim);font-variant-numeric:tabular-nums}
+.g-name{display:block;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-row.on .g-tile{box-shadow:0 0 0 3px #fff}
+.g-line{position:relative;height:84px;overflow:hidden}
+.g-prog{position:absolute;top:6px;bottom:6px;border-radius:10px;padding:7px 12px;overflow:hidden;white-space:nowrap;border:2px solid transparent}
+.g-prog small{display:block;font-size:15px;color:rgba(255,255,255,.7);overflow:hidden;text-overflow:ellipsis}
+.g-prog b{display:block;font-size:21px;font-weight:600;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.g-prog.past{opacity:.5}
+.g-prog.sel{background:var(--text);color:var(--ink);border-color:#fff}
+.g-prog.sel small{color:#555}
+#g-nowline{position:absolute;top:0;bottom:0;width:3px;background:var(--accent);box-shadow:0 0 12px var(--accent);pointer-events:none;z-index:2}
+html.tizen .g-ch>*+*{margin-right:14px}
+
+/* guide on phones/tablets */
+html.touch #guide{position:fixed;padding:calc(10px + env(safe-area-inset-top)) 10px 0}
+html.touch #g-detail{height:auto;padding:4px 0 10px}
+html.touch #g-detail>*+*{margin-right:12px}
+html.touch .g-pic{width:120px;height:68px;border-radius:10px}
+html.touch .g-livebadge{font-size:10px;padding:2px 6px;top:5px;right:5px}
+html.touch .g-dch{font-size:12px}
+html.touch .g-dtitle{font-size:18px;margin:2px 0}
+html.touch .g-dtime{font-size:13px}
+html.touch .g-ddesc{font-size:12px;max-height:34px}
+html.touch .g-grid{display:flex;flex-direction:column}
+html.touch .g-headrow{height:34px}
+html.touch .g-hcol{font-size:12px}
+html.touch #g-head{height:34px}
+html.touch .g-tick{font-size:11px;top:8px}
+html.touch .g-btns{display:flex;margin-right:auto}
+html.touch .g-btns button{font-size:16px;width:36px;height:30px;border-radius:15px;background:rgba(255,255,255,.1);margin-right:4px}
+html.touch .g-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+html.touch .g-row,html.touch .g-line{height:58px}
+html.touch .g-tile{width:44px;height:44px;border-radius:8px}
+html.touch .g-tile i{font-size:13px}
+html.touch .g-name{font-size:11px}
+html.touch .g-num{font-size:10px}
+html.touch .g-ch>*+*{margin-right:6px}
+html.touch .g-prog{top:4px;bottom:4px;padding:4px 7px;border-radius:7px}
+html.touch .g-prog small{font-size:10px}
+html.touch .g-prog b{font-size:12px}
+html.touch #hero-epg{margin-top:8px}
+html.touch .e-now .e-t{font-size:17px}
+html.touch .e-lbl,html.touch .e-time,html.touch .e-next .e-t{font-size:13px}
+html.touch .e-desc{display:none}
+html.touch .card .c-prog{bottom:20px;font-size:10px;padding:0 6px 3px}
+html.touch .card .logo{bottom:36px}
+html.touch #osd-epg .o-now{font-size:16px}
+html.touch #osd-epg .o-now span,html.touch #osd-epg .o-next{font-size:12px}
+html.tizen .e-now>*+*,html.tizen .e-next>*+*{margin-right:14px}
+
+#g-body{position:relative}
+bdi{unicode-bidi:isolate}
+html.touch .g-top{flex-direction:column;align-items:stretch}
+html.touch .g-btns{margin-top:8px}
+html.touch .g-top h2{font-size:22px}
