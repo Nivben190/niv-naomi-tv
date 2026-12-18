@@ -21,6 +21,9 @@
     shop: 'קניות', relax: 'רגיעה', weather: 'מזג אוויר', public: 'ציבורי', undefined: 'אחר'
   };
 
+  // rows in this order first; the rest by size; "other" always last
+  var CAT_ORDER = ['news', 'general', 'entertainment', 'kids', 'sports', 'movies', 'series', 'music'];
+
   // ---------- platform ----------
   var isTizen = typeof window.tizen !== 'undefined';
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK_TIZEN: 10009, BACK_ESC: 27, BACKSPACE: 8,
@@ -78,6 +81,7 @@
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
   function initials(n) {
     var w = n.replace(/[!-\/:-@\[-`{-~]/g, ' ').trim().split(/\s+/);
+    if (/^\d/.test(w[0] || '')) return w[0].slice(0, 5).toUpperCase();   // "5Gold" -> "5GOLD"
     var num = n.match(/\d+/);
     if (num) return ((w[0] || '').charAt(0) + num[0]).toUpperCase().slice(0, 4);
     return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
@@ -149,9 +153,9 @@
     rows.push({ title: 'כל הערוצים', items: all });
     var cats = {};
     all.forEach(function (ch) { ch.cats.forEach(function (c) { (cats[c] = cats[c] || []).push(ch); }); });
-    Object.keys(cats).sort(function (a, b) { return cats[b].length - cats[a].length; }).forEach(function (c) {
+    Object.keys(cats).sort(function (a, b) { return (a === 'undefined') - (b === 'undefined') || (CAT_ORDER.indexOf(a) < 0 ? 99 : CAT_ORDER.indexOf(a)) - (CAT_ORDER.indexOf(b) < 0 ? 99 : CAT_ORDER.indexOf(b)) || cats[b].length - cats[a].length; }).forEach(function (c) {
       if (c === 'undefined' && Object.keys(cats).length > 1 && cats[c].length === all.length) return;
-      rows.push({ title: CAT_HE[c] || c, items: cats[c] });
+      rows.push({ title: c === 'undefined' ? 'עוד ערוצים' : (CAT_HE[c] || c), items: cats[c] });
     });
   }
 
@@ -483,7 +487,7 @@
     $('osd-title').textContent = ch.name;
     var cats = ch.cats.map(function (c) { return CAT_HE[c] || c; }).join(' · ');
     $('osd-meta').textContent = cats + (ch.quality ? ' · ' + ch.quality : '') + (favs.indexOf(ch.key) >= 0 ? ' · ★ מועדף' : '');
-    var l = $('osd-logo'); if (ch.logo) { l.src = ch.logo; l.style.visibility = ''; } else l.style.visibility = 'hidden';
+    var l = $('osd-logo'); l.onerror = function () { l.style.visibility = 'hidden'; }; if (ch.logo) { l.style.visibility = ''; l.src = ch.logo; } else l.style.visibility = 'hidden';
     $('osd').classList.add('show');
     clearTimeout(osdT); osdT = setTimeout(function () { $('osd').classList.remove('show'); }, 4500);
   }
