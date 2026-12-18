@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
 
-    @Override protected void onResume() { super.onResume(); hideSystemUi(); web.onResume(); }
+    @Override protected void onResume() { super.onResume(); hideSystemUi(); web.onResume(); js("window.tvResume && window.tvResume()"); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
 }

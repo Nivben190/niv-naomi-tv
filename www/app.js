@@ -781,6 +781,7 @@
       focus = { zone: 'rows', r: 0, c: 0, top: 0 };
       renderRows(); applyFocus();
       if (!all.length) { $('hero-title').textContent = 'אין ערוצים'; }
+      resumeAfterUpdate();
       epgLoaded = 0; epg = {}; loadEpg(true);
     }).catch(function () {
       $('hero-title').textContent = 'אין חיבור';
@@ -1246,23 +1247,48 @@
   // comes back to the foreground). Channels themselves are always fetched live, independent of this.
   var UPDATE_BASE = 'https://hilajamal.github.io/live-tv/';
   var updateReady = false;
+  // the app updates itself: check on start and whenever it comes back to the screen, then switch to the new
+  // version at the next quiet moment (coming back to the app, or a minute without key presses on the channel list)
+  var lastInput = Date.now(), lastCheck = 0;
+  ['keydown', 'touchstart', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { lastInput = Date.now(); }, true); });
   function checkUpdate() {
+    if (updateReady || Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
     var mine = window.APP_V || 0;
     get(UPDATE_BASE + 'version.json?t=' + Date.now(), false, function (x) {
       if (!x) return;
       var v = 0; try { v = JSON.parse(x.responseText).v; } catch (e) { return; }
-      if (!(v > mine) || v <= (+(localStorage.getItem('tv.code.v')) || 0)) return;
+      if (!(v > mine)) return;
+      var have = +(localStorage.getItem('tv.code.v')) || 0;
+      if (v <= have) { updateReady = true; return; }            // already downloaded, just not running yet
       get(UPDATE_BASE + 'bundle.html?v=' + v, false, function (y) {
         if (!y || y.responseText.indexOf('<!--live-tv-app-->') < 0) return;
         try { localStorage.setItem('tv.code.html', y.responseText); localStorage.setItem('tv.code.v', String(v)); updateReady = true; } catch (e) {}
       });
     });
   }
+  function applyUpdate() {
+    if (!updateReady) return;
+    try {
+      localStorage.setItem('tv.justUpdated', '1');
+      if (mode === 'player' && current) localStorage.setItem('tv.resume', JSON.stringify({ k: current.key, t: Date.now() }));
+    } catch (e) {}
+    location.reload();
+  }
+  function resumeAfterUpdate() {
+    var r = null; try { r = JSON.parse(localStorage.getItem('tv.resume') || 'null'); localStorage.removeItem('tv.resume'); } catch (e) {}
+    if (localStorage.getItem('tv.justUpdated')) { localStorage.removeItem('tv.justUpdated'); toast('האפליקציה עודכנה לגרסה החדשה'); }
+    if (!r || Date.now() - r.t > 5 * 60 * 1000) return;
+    for (var i = 0; i < all.length; i++) if (all[i].key === r.k) { enterPlayer(all[i], all); return; }
+  }
   window.tvCheckUpdate = checkUpdate;
-  setTimeout(checkUpdate, 15000);
-  setInterval(checkUpdate, 6 * 60 * 60 * 1000);
+  window.tvResume = function () { if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
+  setTimeout(checkUpdate, 3000);
+  setInterval(checkUpdate, 30 * 60 * 1000);
+  setInterval(function () { if (updateReady && mode === 'browse' && Date.now() - lastInput > 60000) applyUpdate(); }, 15000);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && updateReady && mode !== 'player') location.reload();
+    if (document.hidden) return;
+    if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); }
   });
 
   // ---------- boot ----------
