@@ -131,3 +131,5 @@ body.player #osd.show{transform:none}
 #stage.playing #stage-mono{opacity:0}
 .card .name,.osd-title{text-align:right}
 body.player #stage-status{top:50px;bottom:auto;right:60px;font-size:26px}
+
+.card .mono.sm{font-size:32px}

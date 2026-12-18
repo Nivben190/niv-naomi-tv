@@ -81,7 +81,8 @@
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
   function initials(n) {
     var w = n.replace(/[!-\/:-@\[-`{-~]/g, ' ').trim().split(/\s+/);
-    if (/^\d/.test(w[0] || '')) return w[0].slice(0, 5).toUpperCase();   // "5Gold" -> "5GOLD"
+    var lead = /^(\d+)(\D?)/.exec(w[0] || '');                          // "5Gold" -> "5G", "5Sport 4K" -> "5S 4K"
+    if (lead) return ((lead[1] + lead[2]) + (w[1] && w[1].length <= 3 ? ' ' + w[1] : '')).toUpperCase();
     var num = n.match(/\d+/);
     if (num) return ((w[0] || '').charAt(0) + num[0]).toUpperCase().slice(0, 4);
     return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
@@ -162,7 +163,7 @@
   function cardHTML(ch) {
     var logo = ch.logo
       ? '<img loading="lazy" src="' + esc(ch.logo) + '" onerror="this.parentNode.innerHTML=\'<span class=mono>' + esc(initials(ch.name)) + '</span>\'">'
-      : '<span class="mono">' + esc(initials(ch.name)) + '</span>';
+      : '<span class="mono' + (initials(ch.name).length > 3 ? ' sm' : '') + '">' + esc(initials(ch.name)) + '</span>';
     var cls = 'card' + (favs.indexOf(ch.key) >= 0 ? ' is-fav' : '') + (dead[ch.key] ? ' dead' : '') + (current && current.key === ch.key ? ' playing-now' : '');
     var bg = ch.logo ? '' : ' style="background:linear-gradient(135deg,hsl(' + hue(ch.name) + ',55%,32%),hsl(' + (hue(ch.name) + 40) % 360 + ',60%,18%))"';
     return '<div class="' + cls + '" data-k="' + esc(ch.key) + '"' + bg + '><span class="num">' + ch.num + '</span><span class="star">★</span><div class="logo">' + logo + '</div><div class="name">' + esc(ch.name) + '</div></div>';
@@ -234,6 +235,7 @@
     stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
     if (ch.logo) { img.src = ch.logo; img.style.display = ''; mono.textContent = ''; }
     else { img.style.display = 'none'; mono.textContent = initials(ch.name); }
+    mono.style.fontSize = initials(ch.name).length > 3 ? '120px' : '';
     img.onerror = function () { img.style.display = 'none'; mono.textContent = initials(ch.name); };
     stage.classList.remove('playing');
   }
