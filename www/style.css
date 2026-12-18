@@ -19,14 +19,14 @@ button{font:inherit;color:inherit;background:none;border:0}
 #app{position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--ink)}
 
 /* ambient background */
-.bg{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden}
 .blob{position:absolute;border-radius:50%;filter:blur(120px);opacity:.38;will-change:transform}
 .b1{width:900px;height:900px;background:var(--accent);top:-420px;left:-200px;animation:drift1 38s ease-in-out infinite alternate}
 .b2{width:800px;height:800px;background:var(--cool);bottom:-460px;right:-160px;opacity:.28;animation:drift2 44s ease-in-out infinite alternate}
 .b3{width:520px;height:520px;background:var(--accent2);top:160px;left:640px;opacity:.12;animation:drift1 52s ease-in-out infinite alternate-reverse}
 @keyframes drift1{to{transform:translate(260px,140px)}}
 @keyframes drift2{to{transform:translate(-220px,-120px)}}
-.grain{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+.grain{position:absolute;top:0;right:0;bottom:0;left:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
 body.lite .blob{animation:none}
 
 /* top bar */
@@ -61,11 +61,11 @@ kbd.y{color:#ffd400;border-color:#ffd400}
 #video{width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .25s}
 #video.on.switching{opacity:.35;filter:blur(6px);transition:opacity .12s}
 #video.on{opacity:1}
-#stage-logo{position:absolute;inset:0;margin:auto;max-width:44%;max-height:40%;object-fit:contain;opacity:.9;transition:opacity .4s;filter:drop-shadow(0 6px 30px rgba(0,0,0,.6))}
+#stage-logo{position:absolute;top:0;right:0;bottom:0;left:0;margin:auto;max-width:44%;max-height:40%;object-fit:contain;opacity:.9;transition:opacity .4s;filter:drop-shadow(0 6px 30px rgba(0,0,0,.6))}
 #stage.playing #stage-logo{opacity:0}
 #stage-status{position:absolute;bottom:22px;right:26px;font-size:22px;color:var(--dim);background:rgba(0,0,0,.55);padding:6px 16px;border-radius:20px;opacity:0;transition:opacity .3s}
 #stage-status.show{opacity:1}
-#stage::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.35),transparent 40%);pointer-events:none}
+#stage::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(0deg,rgba(0,0,0,.35),transparent 40%);pointer-events:none}
 
 body.player #hero #stage{left:0;top:-104px;width:1920px;height:1080px;border-radius:0;box-shadow:none}
 body.player #stage::after{background:none}
@@ -92,7 +92,7 @@ body.player #osd.show{transform:none}
 .row.active .row-title{color:var(--text)}
 .track{position:absolute;top:56px;right:80px;display:flex;gap:var(--gap);transition:transform .28s cubic-bezier(.2,.8,.2,1);will-change:transform}
 .card{flex:0 0 var(--card-w);height:var(--card-h);border-radius:18px;background:var(--panel);position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s;border:2px solid var(--line)}
-.card .logo{position:absolute;inset:18px 24px 44px;display:flex;align-items:center;justify-content:center}
+.card .logo{position:absolute;top:18px;right:24px;bottom:44px;left:24px;display:flex;align-items:center;justify-content:center}
 .card .logo img{max-width:100%;max-height:100%;object-fit:contain}
 .card .mono{font-size:46px;font-weight:800;color:#fff}
 .card .name{position:absolute;bottom:0;left:0;right:0;font-size:19px;font-weight:500;padding:8px 14px;background:rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,7 +104,7 @@ body.player #osd.show{transform:none}
 .card.playing-now::before{content:"";position:absolute;bottom:38px;left:12px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
 
 /* overlay */
-.overlay{position:absolute;inset:0;background:rgba(6,7,11,.985);z-index:20;padding:80px 100px;transition:opacity .25s}
+.overlay{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(6,7,11,.985);z-index:20;padding:80px 100px;transition:opacity .25s}
 .overlay.hidden{opacity:0;pointer-events:none;visibility:hidden}
 .overlay-head h2{font-size:56px;font-weight:800}
 .overlay-head p{font-size:24px;color:var(--dim);margin-top:8px}
@@ -127,7 +127,7 @@ body.player #osd.show{transform:none}
 
 #hero-title,.card .name,.osd-title{unicode-bidi:plaintext}
 #hero-title{text-align:right}
-#stage-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:170px;font-weight:800;color:rgba(255,255,255,.92);transition:opacity .4s}
+#stage-mono{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;font-size:170px;font-weight:800;color:rgba(255,255,255,.92);transition:opacity .4s}
 #stage.playing #stage-mono{opacity:0}
 .card .name,.osd-title{text-align:right}
 body.player #stage-status{top:50px;bottom:auto;right:60px;font-size:26px}
@@ -144,7 +144,7 @@ body:not(.player) #tctrl .only-player,body.player #tctrl .only-browse{display:no
 
 /* ================= phone & tablet layout ================= */
 html.touch,html.touch body{height:100%;overflow:hidden;cursor:auto;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-html.touch #app{position:fixed;inset:0;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column;
+html.touch #app{position:fixed;top:0;right:0;bottom:0;left:0;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 html.touch #topbar{position:relative;flex:none;height:auto;padding:10px 14px;gap:10px}
 html.touch .brand{font-size:20px;gap:8px}
@@ -173,7 +173,7 @@ html.touch .row-title{font-size:17px;padding:0 16px;height:36px}
 html.touch .track{position:relative;top:0;right:0;transform:none!important;overflow-x:auto;overflow-y:hidden;padding:4px 16px 6px;gap:10px;scroll-snap-type:x proximity;scrollbar-width:none}
 html.touch .track::-webkit-scrollbar{display:none}
 html.touch .card{flex:0 0 132px;height:80px;border-radius:12px;scroll-snap-align:start;border-width:1px}
-html.touch .card .logo{inset:8px 12px 26px}
+html.touch .card .logo{top:8px;right:12px;bottom:26px;left:12px}
 html.touch .card .mono{font-size:26px}
 html.touch .card .mono.sm{font-size:18px}
 html.touch .card .name{font-size:12px;padding:4px 8px}
@@ -203,7 +203,7 @@ html.touch .empty{padding:20px 16px;font-size:18px}
 @media (max-width:420px){ html.touch .brand{font-size:0} html.touch .brand-dot{width:12px;height:12px} }
 
 /* full-screen player on touch devices */
-html.touch body.player #hero #stage{position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;margin:0;z-index:50;background:#000}
+html.touch body.player #hero #stage{position:fixed;top:0;right:0;bottom:0;left:0;width:auto;height:auto;aspect-ratio:auto;margin:0;z-index:50;background:#000}
 html.touch body.player #osd{padding:20px 24px calc(20px + env(safe-area-inset-bottom));gap:16px}
 html.touch .osd-num{font-size:40px;min-width:60px}
 html.touch .osd-logo{width:90px;height:54px;padding:6px;border-radius:10px}
@@ -235,3 +235,19 @@ html.tizen .bg{background:radial-gradient(ellipse at 10% 0%,#3a1a12,transparent 
 html.tizen #rows-viewport{-webkit-mask-image:none}
 html.tizen #stage-logo,html.tizen #stage-mono{transition:none}
 html.tizen #stage.playing #stage-logo,html.tizen #stage.playing #stage-mono{display:none}
+
+/* older TV engines (e.g. Samsung 2020) have no flexbox gap: use margins there */
+html.tizen .track{gap:0}
+html.tizen .track>.card+.card{margin-right:var(--gap)}
+html.tizen .top-actions,html.tizen .tags,html.tizen .hints,html.tizen .hero-kicker,html.tizen #osd,html.tizen .brand,html.tizen .top-btn,html.tizen .live-pill,html.tizen #topbar{gap:0}
+html.tizen .top-actions>*+*{margin-right:16px}
+html.tizen #topbar>*+*{margin-right:40px}
+html.tizen .tags>*+*{margin-right:12px}
+html.tizen .hints>*+*{margin-right:34px}
+html.tizen .hero-kicker>*+*{margin-right:20px}
+html.tizen #osd>*+*{margin-right:36px}
+html.tizen .top-btn>*+*,html.tizen .brand>*+*{margin-right:12px}
+html.tizen .live-pill i{margin-left:10px}
+html.tizen #country-inner{display:flex;flex-wrap:wrap;gap:0;margin-left:-18px}
+html.tizen .cty{width:calc(16.666% - 18px);margin:0 0 18px 18px}
+html.tizen .cty>*+*{margin-right:16px}

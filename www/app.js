@@ -514,6 +514,8 @@
     clearTimeout(stallT);
     stallT = setTimeout(failSource, STALL_TIMEOUT);
     if (isM3U8(orig) && hlsOK) {
+      // Samsung's media pipeline doesn't take a new stream on a live player: start a fresh one per channel there
+      if (hls && isTizen) killHls();
       if (!hls) {
         hls = new Hls(HLS_CFG);
         hls.on(Hls.Events.ERROR, function (_, d) { if (d.fatal) failSource(); });
