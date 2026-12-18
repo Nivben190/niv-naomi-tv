@@ -13,6 +13,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - name: Build versioned app bundle
+        run: python3 tools/build_bundle.py "$(git log -1 --format=%ct)"
       - name: Copy shared UI into the app
         run: rm -rf android/app/src/main/assets/www && mkdir -p android/app/src/main/assets && cp -r www android/app/src/main/assets/www
       - name: Build
