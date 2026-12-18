@@ -448,7 +448,7 @@
     x.onerror = x.ontimeout = function () { cb(null); };
     x.send();
   }
-  function pickVariant(text, base) {
+  function pickVariant(text, base, top) {
     var lines = text.split(/\r?\n/), v = [];
     for (var i = 0; i < lines.length; i++) {
       var m = /^#EXT-X-STREAM-INF:.*?BANDWIDTH=(\d+)/.exec(lines[i]);
@@ -456,6 +456,7 @@
     }
     if (!v.length) return null;
     v.sort(function (a, b) { return a.bw - b.bw; });
+    if (top) return v[v.length - 1].u;   // pre-warmed: start straight on the best picture (no quality jump later)
     var best = v[0];
     v.forEach(function (x) { if (x.bw <= MAX_START_BW) best = x; });
     return best.u;
@@ -487,7 +488,7 @@
         resolved[u] = { u: base, t: Date.now() };
         if (!deep) return;
         plCache[base] = { text: x.responseText, url: base, t: Date.now() };
-        var vu = pickVariant(x.responseText, base);
+        var vu = pickVariant(x.responseText, base, true);
         if (vu) {
           variantFor[base] = vu;
           get(vu, false, function (y) {
@@ -528,7 +529,8 @@
     current = ch; currentList = list || all;
     order = sourcesFor(ch); srcPos = 0;
     video.muted = !!preview;
-    if (hadFrame) { video.classList.add('switching'); }   // keep last frame, dimmed
+    // Samsung drops the picture when the stream changes: show the new channel's logo at once instead of a black screen
+    if (hadFrame && !isTizen) { video.classList.add('switching'); }   // keep last frame, dimmed
     else setStageLogo(ch);
     markPlaying();
     trySource();
