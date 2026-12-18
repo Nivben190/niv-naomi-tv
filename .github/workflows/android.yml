@@ -20,6 +20,10 @@ jobs:
         run: gradle assembleRelease --no-daemon
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/*.apk LiveTV.apk
+      - name: Package Samsung Tizen app (.wgt)
+        run: |
+          rm -rf wgt && mkdir wgt && cp -r www/. wgt/ && cp tizen/config.xml tizen/icon.png wgt/
+          (cd wgt && zip -qr ../LiveTV.wgt .)
       - name: Publish as the "latest" release (stable download link)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -28,8 +32,10 @@ jobs:
           name: LiveTV (latest build)
           prerelease: false
           make_latest: true
-          body: "Direct download: https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.apk"
-          files: LiveTV.apk
+          body: "Android: https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.apk  |  Samsung (install with Apps2Samsung): https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.wgt"
+          files: |
+            LiveTV.apk
+            LiveTV.wgt
       - uses: actions/upload-artifact@v4
         with:
           name: livetv-android-tv
