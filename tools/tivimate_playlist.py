@@ -12,6 +12,11 @@ import xml.etree.ElementTree as ET
 
 M3U = 'https://iptv-org.github.io/iptv/countries/il.m3u'
 EPG = 'https://epgshare01.online/epgshare01/epg_ripper_IL1.xml.gz'
+# channels the public list streams from the broadcaster's own web feed, which sometimes shows a "not available online"
+# slate (Reshet 13) — FreeTV carries the same channel with the programme, in 1080p (same fix as the Hila TV app, v1.1.6)
+FTV = 'https://r.il.cdn-redge.media/livehls/oil/freetv/live/%s/live.livx/playlist.m3u8'
+FREETV_FIRST = {'Channel13': 'reshet_13', 'Channel9': 'ch9', 'Makan33': 'makkan', 'KanEducational': 'edu23',
+                'Baby': 'baby_new', 'i24NEWSHebrew': 'i24_he', '5Sport4K': 'sport_5_4k'}
 UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'}
 
 # iptv-org id (without ".il@feed") -> names the guide may use for it, best first
@@ -91,6 +96,17 @@ def main(out):
     body = b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE tv SYSTEM "xmltv.dtd">\n' + ET.tostring(tv, encoding='utf-8') + b'\n'
     open(os.path.join(d, 'il-epg.xml'), 'wb').write(body)
     with gzip.open(os.path.join(d, 'il-epg.xml.gz'), 'wb') as g: g.write(body)
+
+    # FreeTV's stream instead of the broadcaster's web feed for the channels above
+    lines, swapped = m3u.split('\n'), []
+    for i, l in enumerate(lines):
+        mo = re.search(r'tvg-id="([^".]*)', l) if l.startswith('#EXTINF') else None
+        if mo and mo.group(1) in FREETV_FIRST:
+            for j in range(i + 1, min(i + 4, len(lines))):
+                if lines[j].strip() and not lines[j].startswith('#'):
+                    lines[j] = FTV % FREETV_FIRST[mo.group(1)] + ('\r' if lines[j].endswith('\r') else ''); swapped.append(mo.group(1)); break
+    m3u = '\n'.join(lines)
+    print('FreeTV stream for:', ', '.join(swapped))
 
     page = 'https://hilajamal.github.io/live-tv/il-epg.xml'
     m3u = re.sub(r'^#EXTM3U[^\n]*', '#EXTM3U x-tvg-url="%s"' % page, m3u, count=1)
