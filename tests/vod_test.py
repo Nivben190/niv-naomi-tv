@@ -63,7 +63,7 @@ async def main():
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
     res['back to results']=await pg.evaluate("!document.getElementById('vod').classList.contains('hidden')")
     await pg.evaluate("document.getElementById('vod-q').value=''; document.getElementById('vod-q').dispatchEvent(new Event('input'))"); await pg.wait_for_timeout(500)
-    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat3')||'{}')")
+    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat4')||'{}')")
     res['other series in their row']=any(r['title'].startswith('🎞') and any(i['t']=='משהו אחר' for i in r['items']) for r in cat.get('rows',[]))
     res['more-music row (4th)']=[r['title'] for r in cat.get('rows',[])][-1:]==['🎶 עוד מוזיקה מהארכיון']
     res['poster title cleaned']=any(i['t']=='בטברנה' for r in cat.get('rows',[]) for i in r['items'])
