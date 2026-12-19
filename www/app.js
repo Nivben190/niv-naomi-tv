@@ -915,7 +915,7 @@
     var cats = ch.vod ? (ch.prog || 'הופעות והצגות') : ch.cats.map(function (c) { return CAT_HE[c] || c; }).join(' · ');
     $('osd-meta').textContent = cats + (favs.indexOf(ch.key) >= 0 ? ' · ★ מועדף' : '');
     var l = $('osd-logo'); l.onerror = function () { l.style.visibility = 'hidden'; }; if (ch.logo) { l.style.visibility = ''; l.src = ch.logo; } else l.style.visibility = 'hidden';
-    $('osd').classList.add('show');
+    $('osd').classList.add('show'); tsPeek();
     clearTimeout(osdT); osdT = setTimeout(function () { $('osd').classList.remove('show'); }, 4500);
   }
   // ---------- catch-up: start over, rewind, pause live — on channels whose stream keeps the last 12 hours ----------
@@ -1126,7 +1126,15 @@
     jumpT = setTimeout(function () { var j = jumpSum; jumpSum = 0; tsJump(j); }, 650);
   }
 
+  // the catch-up / programme banner shows for a few seconds after a key press, then gets out of the way
+  var tsPeekT = null;
+  function tsPeek() {
+    var el = $('tsbar'); if (!el) return;
+    el.classList.add('show'); clearTimeout(tsPeekT);
+    tsPeekT = setTimeout(function () { if (!cuOpen()) el.classList.remove('show'); else tsPeek(); }, 5000);
+  }
   function showTs() {
+    tsPeek();
     var cu = !!(current && canCatchup(current));
     document.body.classList.toggle('cu', cu);
     document.body.classList.toggle('ts', !!ts);
@@ -1458,6 +1466,7 @@
     }
     if (mode === 'player') {
       e.preventDefault();
+      tsPeek();
       if (plOpen()) { plKey(k); return; }
       if (cuOpen() && cuKey(k)) return;
       if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? -30 : 30); return; }   // ◀ back, ▶ forward (like any player)

@@ -455,6 +455,8 @@ html.touch #ver{order:2;font-size:11px;margin:0 auto 0 8px}
 /* catch-up / time-shift */
 #tsbar{position:absolute;top:18px;left:18px;right:18px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;z-index:4;pointer-events:none}
 #tsbar:empty{display:none}
+#tsbar{opacity:0;transition:opacity .4s}
+#tsbar.show{opacity:1}
 #tsbar .ts-badge{background:#e8b07a;color:#1a0a10;font-weight:800;border-radius:12px;padding:6px 14px;font-size:22px}
 #tsbar .ts-prog{color:#fff;font-size:22px;font-weight:700;text-shadow:0 2px 8px #000}
 #tsbar .ts-keys{color:rgba(255,255,255,.85);font-size:18px;text-shadow:0 2px 8px #000}

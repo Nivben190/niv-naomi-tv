@@ -86,6 +86,11 @@ async def main():
     res['from start']=(await pg.evaluate("document.getElementById('video').currentTime"))<5
     res['no live button']=await pg.evaluate("getComputedStyle(document.querySelector('#cubar [data-a=live]')).display=='none'")
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    # the banner is not on screen all the time: gone after a few seconds, back on any key
+    await pg.wait_for_timeout(6500)
+    res['banner hides by itself']=await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='0'")
+    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(600)
+    res['banner shows on a key']=await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='1'")
     # ▲ does not zap away from the show
     await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(800)
     res['up keeps the show']='הצגה 2' in await pg.evaluate("document.getElementById('osd-title').textContent")
