@@ -1378,8 +1378,7 @@
     }
     if (a === 'tv' || a === 'radio') { switchMedia(a); return; }
     if (a === 'guide') { openGuide(); return; }
-    if (a === 'vod') { openVod('all'); return; }
-    if (a === 'shows') { openVod('shows'); return; }
+    if (a === 'vod') { openVod(); return; }
     if (a === 'order') { setEditing(!editing); return; }
     if (a === 'reset') { resetOrder(); return; }
     if (a === 'refresh') { localStorage.removeItem((isRadio() ? 'tv.cache.radio.' : 'tv.cache.pl.') + settings.country); loadChannels(); toast('מרענן…'); }
@@ -2098,21 +2097,15 @@
     });
   }
   function vodComplete() { var c = load('tv.vod.cat3', null); return !!(c && c.rows); }
-  // two doors into the same library: "הופעות" shows only the concerts and festivals rows, "ספריית כאן" everything
-  var vodView = 'all', SHOW_ROWS = { shows: 1, fest: 1 };
-  function baseRows() { return vodView === 'shows' ? vodBase.filter(function (r) { return SHOW_ROWS[r.k]; }) : vodBase; }
-  function openVod(view) {
+  function openVod() {
     clearTimeout(previewT);
-    view = view || 'all';
-    if (view !== vodView) { vodView = view; vodR = 0; vodC = 0; vodQ = ''; $('vod-q').value = ''; vodRows = baseRows(); }
-    $('vod-h').textContent = vodView === 'shows' ? '🎤 הופעות' : '📚 ספריית כאן';
     mode = 'vod'; vodLevel = 0;
     $('vod').classList.remove('hidden'); $('vod-eps').classList.add('hidden');
     if (vodBase.length) { renderVod(); return; }
     $('vod-rows').innerHTML = '<div class="ve-msg">טוען את הספרייה של כאן…</div>';
     var show = function (r) {
       if (mode !== 'vod' && mode !== 'player') return;   // closed meanwhile
-      vodBase = r; if (!vodQ) vodRows = baseRows();
+      vodBase = r; if (!vodQ) vodRows = r;
       if (mode === 'vod' && vodLevel === 0 && r.length) renderVod();
     };
     loadVodCatalog(show).then(function (r) {
@@ -2126,7 +2119,7 @@
   // search: every programme title and description in the library
   function vodSearch(q) {
     vodQ = q.trim();
-    if (!vodQ) { vodRows = baseRows(); }
+    if (!vodQ) { vodRows = vodBase; }
     else {
       var words = vodQ.toLowerCase().split(/\s+/), hits = [], seen = {};
       vodBase.forEach(function (r) {
@@ -2139,7 +2132,7 @@
       var res = [{ k: 'q', title: hits.length || epHits.length ? '🔎 תוכניות: "' + vodQ + '"' : (kanIdx ? '🔎 לא נמצא "' + vodQ + '" — נסו מילה אחרת' : '🔎 מחפש…'), items: hits }];
       if (epHits.length) res.push({ k: 'qe', title: '🎬 פרקים: "' + vodQ + '"', items: epHits });
       if (!hits.length && epHits.length) res.shift();
-      vodRows = res.concat(baseRows());
+      vodRows = res.concat(vodBase);
       if (!kanIdx) loadKanIndex(function () { if (vodQ) vodSearch(vodQ); });
     }
     vodR = vodQ ? 0 : vodR; vodC = 0;

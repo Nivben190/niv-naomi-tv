@@ -125,12 +125,6 @@ async def main():
     res['stopped']=await pg.evaluate("!document.getElementById('video').getAttribute('src') || document.getElementById('video').paused")
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     res['back to channels']=await pg.evaluate("document.getElementById('vod').classList.contains('hidden')")
-    # the "הופעות" button: the same library, only concerts / festivals
-    await pg.evaluate("document.querySelector('[data-action=shows]').click()"); await pg.wait_for_timeout(800)
-    titles=await pg.evaluate("[...document.querySelectorAll('#vod .vr h3')].map(h=>h.textContent)")
-    res['shows button rows']=titles; res['shows button: only shows rows']=bool(titles) and all(t[:2] in ('🎤','🏆') for t in titles)
-    res['shows header']=(await pg.evaluate("document.getElementById('vod-h').textContent"))=='🎤 הופעות'
-    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     res['errors']=errs
     for k,v in res.items(): print(k,':',v)
     print('VOD', 'PASS' if all(v is True for v in res.values() if isinstance(v,bool)) and not errs else 'FAIL')
