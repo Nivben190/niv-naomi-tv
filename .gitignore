@@ -7,3 +7,4 @@ tizen/app/.buildResult/
 www/bundle.html
 www/version.json
 android/hilatv.jks
+tests/*.png

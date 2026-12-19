@@ -314,7 +314,7 @@
   var KNOWN_RADIO = [
     ['kanbet', 'כאן ב', 'כאן ב', 'main', /kan.?(reshet.?)?bet|reshet.?bet|kan_bet|kan_reshet_bet|כאן ב(?![א-ת])|רשת ב/i],
     ['glz', 'גלצ', 'גלי צה״ל', 'main', /^(?!.*(glglz|galgalatz|galgalaz|גלגלצ)).*(galei.?(zahal|tsahal|tzahal)|\/glz_mp3|גלצ|גלי צה)/i],
-    ['glglz', 'גלגלצ', 'גלגלצ', 'main', /glglz|galgalatz|galgalaz|גלגלצ/i],
+    ['glglz', 'גלגלצ', 'גלגלצ', 'main', /^(?!.*sofshavua)(.*(glglz|galgalatz|galgalaz|גלגלצ))/i],
     ['kangimel', 'כאן ג', 'כאן גימל', 'main', /gimm?el|גימל/i],
     ['kan88', '88', 'כאן 88', 'main', /kan.?88|kan_88|^88 ?fm/i],
     ['103fm', '103FM', '103FM', 'main', /103 ?fm/i],
@@ -350,6 +350,8 @@
   var R_TAG_HE = { news: 'חדשות', talk: 'דיבור', music: 'מוזיקה', pop: 'פופ', rock: 'רוק', jazz: "ג'אז", classical: 'קלאסית',
     oriental: 'מזרחית', hits: 'להיטים', religious: 'דת', electronic: 'אלקטרוני', trance: 'טראנס', blues: 'בלוז', reggae: 'רגאיי',
     oldies: 'נוסטלגיה', 'top 40': 'טופ 40', culture: 'תרבות', sport: 'ספורט', sports: 'ספורט', kids: 'ילדים', arabic: 'ערבית', russian: 'רוסית' };
+  // stream hosts measured fastest to start from Israel (0.3–0.7 s, vs ~1.5 s for the others)
+  var RADIO_FAST = /glzwizzlv\.bynetcdn\.com|eco01\.livecdn\.biz|cdn\.cybercdn\.live|cdna\.streamgates\.net|\.il\.cdn-redge\.media\/livehls\/oil\/kancdn-live\/live\/radio|kancdn\.medonecdn\.net\/livehls\/oil\/kancdn-live\/live\/radio/i;
   function parseRadio(text) {
     var list = []; try { list = JSON.parse(text); } catch (e) { return []; }
     var map = {}, order = [];
@@ -378,7 +380,7 @@
       if (c.sources.indexOf(url) < 0) {
         // fastest, most reliable first: https before http, direct audio before HLS, better bitrate first
         c.sources.push(url);
-        c.srcRank.push((/^https:/.test(url) ? 0 : 100) + ((st.hls || /\.m3u8/i.test(url)) ? 10 : 0) - Math.min(9, Math.round((st.bitrate || 0) / 40)));
+        c.srcRank.push((/^https:/.test(url) ? 0 : 100) + ((st.hls || /\.m3u8/i.test(url)) ? 10 : 0) - Math.min(9, Math.round((st.bitrate || 0) / 40)) - (RADIO_FAST.test(url) ? 30 : 0));
 
       }
     });
@@ -756,7 +758,7 @@
       return;
     }
     clearTimeout(stallT);
-    stallT = setTimeout(failSource, STALL_TIMEOUT);
+    stallT = setTimeout(failSource, ch.radio ? 3000 : STALL_TIMEOUT);
     if (isM3U8(orig) && hlsOK) {
       // Samsung's media pipeline doesn't take a new stream on a live player: start a fresh one per channel there
       if (hls && isTizen) killHls();
