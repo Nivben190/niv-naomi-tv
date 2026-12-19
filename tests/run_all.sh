@@ -18,6 +18,7 @@ run "All: self-update while watching"                    "boot 2: UPDATED-2000 2
 build 9999999999
 run "TV: yes channel numbers, typing 55, up = higher number, instant radio switch" "NUMBERS PASS" python3 numbers_test.py
 run "TV: catch-up — start over, rewind, live, pause live, replay from guide" "CATCHUP PASS" python3 catchup_test.py
+run "Samsung remote without colour keys: OK menu — start over, rewind, live" "REMOTE_BAR PASS" python3 remote_bar_test.py
 run "TV: FreeTV special/missing channels added automatically" "FREETV_EXTRA PASS" python3 freetv_extra_test.py
 run "TV + phone: TV guide screen"                        "phone errors: \[\]" python3 guide_test.py
 run "TV: radio list, guide, play, switch, opens on TV"   "after reload opens in: 📺" python3 radio_test.py

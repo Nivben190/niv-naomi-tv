@@ -856,6 +856,7 @@
     showOSD();
   }
   function exitPlayer() {
+    cuHide();
     mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
     clearInterval(deepT);
     if (!isTouch) setMuted(true);
@@ -989,6 +990,42 @@
     return h ? h + ':' + (m < 10 ? '0' : '') + m + ' שע׳' : m ? m + ' דק׳' : s2 + ' שנ׳';
   }
   // the time-shift banner: how far behind, which programme, and the keys
+  // ---------- remote control bar: OK in the player opens it (for remotes without colour / ⏪⏩ keys) ----------
+  var cuFocus = 0, cuT = null, CU_ACTS = ['start', 'back', 'pp', 'fwd', 'live'];
+  function cuOpen() { return $('cubar').classList.contains('show'); }
+  function cuShow() {
+    var bar = $('cubar');
+    if (!cuOpen()) cuFocus = ts ? 1 : 0;
+    bar.classList.add('show'); cuPaint(); showOSD(); cuArm();
+  }
+  function cuArm() { clearTimeout(cuT); cuT = setTimeout(cuHide, 7000); }
+  function cuHide() { clearTimeout(cuT); $('cubar').classList.remove('show'); }
+  function cuPaint() {
+    var bs = $('cubar').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('f', i === cuFocus);
+  }
+  function cuDo(a) {
+    if (a === 'start') startOver();
+    else if (a === 'back') tsJump(-30);
+    else if (a === 'fwd') tsJump(30);
+    else if (a === 'pp') togglePause();
+    else if (a === 'live') { if (ts) goLive(); else toast('● כבר בשידור חי'); }
+  }
+  function cuKey(k) {
+    cuArm();
+    if (k === K.LEFT) cuFocus = Math.min(CU_ACTS.length - 1, cuFocus + 1);       // RTL: left = next
+    else if (k === K.RIGHT) cuFocus = Math.max(0, cuFocus - 1);
+    else { cuHide(); return false; }
+    cuPaint(); return true;
+  }
+  // ◀ ▶ held or pressed repeatedly: add up the jumps and apply once
+  var jumpSum = 0, jumpT = null;
+  function queueJump(sec) {
+    jumpSum += sec; clearTimeout(jumpT);
+    toast((jumpSum < 0 ? '⏪ ' : '⏩ ') + fmtBehind(Math.abs(jumpSum)) + (jumpSum < 0 ? ' אחורה' : ' קדימה'));
+    jumpT = setTimeout(function () { var j = jumpSum; jumpSum = 0; tsJump(j); }, 650);
+  }
+
   function showTs() {
     var cu = !!(current && canCatchup(current));
     document.body.classList.toggle('cu', cu);
@@ -1001,13 +1038,14 @@
       var b = behindLive(), p = chProgAt(current, wallNow());
       el.innerHTML = '<span class="ts-badge">⏪ לפני ' + fmtBehind(b) + '</span>' +
         (p ? '<span class="ts-prog">' + esc(p.t) + ' · ' + rng(p) + '</span>' : '') +
-        '<span class="ts-keys"><b class="k-red">●</b> מההתחלה &nbsp; <b class="k-blue">●</b> לשידור חי &nbsp; ◀ ▶ 30 שנ׳</span>';
+        '<span class="ts-keys">OK — תפריט הרצה &nbsp; ◀ ▶ 30 שנ׳ &nbsp; ⏯ עצירה</span>';
     }
     upd(); tsTimer = setInterval(upd, 1000);
   }
 
   var zapT, lastZap = 0, pending = null;
   function zap(dir) {
+    cuHide();
     var list = currentList || all; if (!list.length) return;
     var base = pending || current; if (!base) return;
     var i = list.indexOf(base);
@@ -1219,7 +1257,7 @@
 
   // ---------- back (also called by the Android wrapper) ----------
   window.tvBack = function () {
-    if (mode === 'player') { exitPlayer(); return true; }
+    if (mode === 'player') { if (cuOpen()) { cuHide(); return true; } exitPlayer(); return true; }
     if (mode === 'country') { closeCountries(); return true; }
     if (mode === 'guide') { closeGuide(); return true; }
     if (editing) { if (picked) { picked = null; applyFocus(); } else setEditing(false); return true; }
@@ -1234,7 +1272,11 @@
   function onOK() {
     if (mode === 'country') { chooseCountry(countries[countryFocus]); return; }
     if (mode === 'guide') { guideOK(); return; }
-    if (mode === 'player') { showOSD(); return; }
+    if (mode === 'player') {
+      if (cuOpen()) { cuDo(CU_ACTS[cuFocus]); cuArm(); return; }
+      if (canCatchup(current)) cuShow(); else showOSD();
+      return;
+    }
     if (focus.zone === 'top') { topAction(focus.top); return; }
     if (editing) {
       var row = rows[focus.r];
@@ -1296,9 +1338,10 @@
     }
     if (mode === 'player') {
       e.preventDefault();
+      if (cuOpen() && cuKey(k)) return;
+      if ((k === K.LEFT || k === K.RIGHT) && canCatchup(current)) { queueJump(k === K.LEFT ? -30 : 30); return; }
       if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
       else if (k === K.DOWN || k === K.CH_DOWN) zap(-1);
-      else if ((k === K.LEFT || k === K.RIGHT) && canCatchup(current)) tsJump(k === K.LEFT ? -30 : 30);   // ◀ back 30 s, ▶ forward
       else showOSD();
       return;
     }
@@ -1424,6 +1467,10 @@
     if (mode === 'player' && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) && Date.now() - st < 800) {
       zap(dy < 0 ? 1 : -1); e.preventDefault();
     }
+  });
+  $('cubar').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
+    e.stopPropagation(); cuFocus = CU_ACTS.indexOf(b.getAttribute('data-a')); cuPaint(); cuDo(CU_ACTS[cuFocus]); cuArm();
   });
   stage.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('[data-t]');
