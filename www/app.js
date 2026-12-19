@@ -198,7 +198,8 @@
     var n = (c.orig || '') + ' ' + c.name;
     if (/i24/i.test(n) && !/עברית|hebrew/i.test(n)) return false;      // i24 only in Hebrew
     if (/ערוץ 24 צרפת/.test(n)) return false;
-    return groupOf(c) !== 'world';                                         // no "other languages" row
+    var g = groupOf(c);
+    return g !== 'world' && g !== 'religious';                               // no "other languages" or "religion" rows (Hila's choice)
   }
   function withWorld(list, code) {
     if (code !== 'IL') return list;
