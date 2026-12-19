@@ -2347,9 +2347,9 @@
   function resumeAfterUpdate() {
     var r = null; try { r = JSON.parse(localStorage.getItem('tv.resume') || 'null'); localStorage.removeItem('tv.resume'); } catch (e) {}
     // first run of a new version, however it arrived (while open, or loaded at start-up): say so once
-    var mine = window.APP_V || 0, last = +(localStorage.getItem('tv.lastRunV') || 0);
-    try { localStorage.setItem('tv.lastRunV', String(mine)); localStorage.removeItem('tv.justUpdated'); } catch (e) {}
-    if (last && mine > last) toast('האפליקציה עודכנה לגרסה ' + verText());
+    var mine = window.APP_V || 0, last = +(localStorage.getItem('tv.lastRunV') || 0), lastVer = localStorage.getItem('tv.lastRunVer') || '';
+    try { localStorage.setItem('tv.lastRunV', String(mine)); localStorage.setItem('tv.lastRunVer', verText()); localStorage.removeItem('tv.justUpdated'); } catch (e) {}
+    if (last && mine > last) updateFx(lastVer, verText());
     var f = null; try { f = JSON.parse(localStorage.getItem('tv.resumeFocus') || 'null'); localStorage.removeItem('tv.resumeFocus'); } catch (e) {}
     if (f && Date.now() - f.t < 5 * 60 * 1000) {
       if (f.z === 'top') { focus = { zone: 'top', r: 0, c: 0, top: f.top || 0 }; applyFocus(); }
@@ -2361,6 +2361,55 @@
     if (!r || Date.now() - r.t > 5 * 60 * 1000) return;
     for (var i = 0; i < all.length; i++) if (all[i].key === r.k) { enterPlayer(all[i], all); return; }
   }
+  // ---------- "new version" moment ----------
+  // a short light show (about 3 s) over whatever is on screen: a wine shockwave, sparks, the version number rolling
+  // from the old one to the new one, then everything folds into the small version label in the corner.
+  // It never takes keys or clicks, and only moves transform/opacity so it stays smooth on TVs.
+  function updateFx(oldV, newV) {
+    try {
+      if (!newV) { toast('האפליקציה עודכנה'); return; }
+      var old = document.getElementById('upfx'); if (old) old.parentNode.removeChild(old);
+      var lite = document.body.classList.contains('lite') || document.documentElement.classList.contains('tizen');
+      var fx = document.createElement('div'); fx.id = 'upfx';
+      var h = '<div class="ux-veil"></div><div class="ux-flash"></div>';
+      for (var r = 0; r < 3; r++) h += '<div class="ux-ring" style="animation-delay:' + (r * 0.16) + 's"></div>';
+      var n = lite ? 14 : 30;
+      for (var i = 0; i < n; i++) {
+        var ang = (i / n) * Math.PI * 2 + Math.random() * 0.3, dist = 22 + Math.random() * 26;
+        h += '<i class="ux-spark" style="--dx:' + (Math.cos(ang) * dist).toFixed(1) + 'vmin;--dy:' + (Math.sin(ang) * dist).toFixed(1) +
+          'vmin;animation-delay:' + (0.12 + Math.random() * 0.15).toFixed(2) + 's;' + (i % 3 ? '' : 'background:#e8b07a;') + '"></i>';
+      }
+      // version digits: the ones that changed roll from old to new, one after another
+      var a2 = ('v' + newV).split(''), a1 = ('v' + (oldV || newV)).split(''), k = 0, slots = '';
+      while (a1.length < a2.length) a1.unshift(' ');
+      for (var j = 0; j < a2.length; j++) {
+        var o = a1[j + a1.length - a2.length], nw = a2[j];
+        if (o !== nw) slots += '<span class="ux-slot"><b style="animation-delay:' + (0.9 + k++ * 0.12).toFixed(2) + 's"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
+        else slots += '<span class="ux-slot same"><span>' + nw + '</span></span>';
+      }
+      var title = 'גרסה חדשה', letters = '';
+      for (var t = 0; t < title.length; t++) letters += '<span style="animation-delay:' + (0.45 + t * 0.04).toFixed(2) + 's">' + (title[t] === ' ' ? '&nbsp;' : title[t]) + '</span>';
+      h += '<div class="ux-core"><div class="ux-badge"><span class="ux-live">LIVE</span></div>' +
+        '<div class="ux-title">' + letters + '</div><div class="ux-ver" dir="ltr">' + slots + '</div></div>';
+      fx.innerHTML = h;
+      document.body.appendChild(fx);
+      // fold into the corner label
+      setTimeout(function () {
+        var core = fx.querySelector('.ux-core'), tgt = document.getElementById('ver');
+        var rc = core.getBoundingClientRect(), rt = tgt && tgt.getBoundingClientRect();
+        if (rt && rt.width) {
+          var dx = (rt.left + rt.width / 2) - (rc.left + rc.width / 2), dy = (rt.top + rt.height / 2) - (rc.top + rc.height / 2);
+          core.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.08)';
+        } else core.style.transform = 'scale(.6)';
+        fx.classList.add('out');
+      }, 2500);
+      setTimeout(function () {
+        var tgt = document.getElementById('ver'); if (tgt) { tgt.classList.add('ux-glow'); setTimeout(function () { tgt.classList.remove('ux-glow'); }, 1600); }
+      }, 3050);
+      setTimeout(function () { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 3300);
+    } catch (e) { toast('האפליקציה עודכנה לגרסה ' + newV); }
+  }
+  window.tvUpdateFx = updateFx;
   function verText() { var v = window.APP_VER; return v && v.indexOf('__') < 0 ? v : ''; }
   try { var vf = document.getElementById('ver'); if (vf && verText()) vf.textContent = 'v' + verText(); } catch (e) {}
   window.tvCheckUpdate = function () { lastCheck = 0; checkUpdate(); };

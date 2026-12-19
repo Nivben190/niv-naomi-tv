@@ -26,7 +26,7 @@ async def main():
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1200)
     print('player:', await pg.evaluate("document.body.classList.contains('player')"))
     await pg.evaluate('window.tvResume()'); await pg.wait_for_timeout(2500)   # app comes back to the screen
-    print('boot 2:', await pg.title(), await pg.evaluate('window.APP_V'), '| player resumed:', await pg.evaluate("document.body.classList.contains('player')"), '| toast:', await pg.evaluate("document.getElementById('toast').textContent"))
+    print('boot 2:', await pg.title(), await pg.evaluate('window.APP_V'), '| player resumed:', await pg.evaluate("document.body.classList.contains('player')"), '| update moment:', await pg.evaluate("document.getElementById('upfx') ? document.querySelector('#upfx .ux-ver').textContent : 'none'"))
     # starting the app when a new version is already online: it opens straight in the new version (one entry is enough)
     ctx2=await b.new_context(viewport={'width':1600,'height':900}); pg2=await ctx2.new_page(); await pg2.route('**/*',route)
     t0=asyncio.get_event_loop().time()
