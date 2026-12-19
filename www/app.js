@@ -482,10 +482,10 @@
   function setStageLogo(ch) {
     var img = $('stage-logo'), mono = $('stage-mono');
     stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
-    if (ch.logo) { img.src = ch.logo; img.style.display = ''; mono.textContent = ''; }
-    else { img.style.display = 'none'; mono.textContent = monoOf(ch); }
+    img.onerror = function () { img.style.display = 'none'; mono.textContent = monoOf(ch); };   // before src: a cached failure fires at once
     mono.style.fontSize = monoOf(ch).length > 3 ? '120px' : '';
-    img.onerror = function () { img.style.display = 'none'; mono.textContent = monoOf(ch); };
+    if (ch.logo) { img.style.display = ''; mono.textContent = ''; img.src = ch.logo; }
+    else { img.style.display = 'none'; img.removeAttribute('src'); mono.textContent = monoOf(ch); }
     stage.classList.remove('playing');
   }
 
