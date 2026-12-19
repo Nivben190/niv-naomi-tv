@@ -192,11 +192,17 @@
     ['wn.reuters', 'Reuters TV', 'https://amg00453-reuters-amg00453c1-rakuten-uk-2110.playouts.now.amagi.tv/playlist/amg00453-reuters-reuters-rakutenuk/playlist.m3u8', 'https://i.imgur.com/6eQ2nCJ.png'],
     ['wn.nbc', 'NBC News NOW', 'https://d1si3n1st4nkgb.cloudfront.net/10502/88896001/hls/master.m3u8?ads.xumo_channelId=88896001', 'https://i.imgur.com/JZt2qh5.png'],
     ['wn.abc', 'ABC News Live', 'https://abcnews-livestreams.akamaized.net/out/v1/42a9b78d0a1f4b6599bbdfb1ae512bc4/abcn-live-01-cmaf-manifest/abcn-live-01-index.m3u8', ''],
-    ['wn.livenow', 'LiveNOW from FOX', 'https://aka-live1050.delivery.roku.com/eaf7d889-16e0-4c14-a299-a2932df9f467/t2-origin/out/v1/live.m3u8', 'https://i.imgur.com/1JnyzHv.png'],
-    ['wn.i24en', 'i24NEWS English', 'https://hlspackager.akamaized.net/live/DB/i24_ENGLISH/HLS/i24_ENGLISH.m3u8', '']
+    ['wn.livenow', 'LiveNOW from FOX', 'https://aka-live1050.delivery.roku.com/eaf7d889-16e0-4c14-a299-a2932df9f467/t2-origin/out/v1/live.m3u8', 'https://i.imgur.com/1JnyzHv.png']
   ];
+  function keepIL(c) {
+    var n = (c.orig || '') + ' ' + c.name;
+    if (/i24/i.test(n) && !/עברית|hebrew/i.test(n)) return false;      // i24 only in Hebrew
+    if (/ערוץ 24 צרפת/.test(n)) return false;
+    return groupOf(c) !== 'world';                                         // no "other languages" row
+  }
   function withWorld(list, code) {
     if (code !== 'IL') return list;
+    list = list.filter(keepIL);
     var have = {}; list.forEach(function (c) { c.sources.forEach(function (u) { have[u] = 1; }); });
     return list.concat(WORLD_NEWS.filter(function (w) { return !have[w[2]]; }).map(function (w) {
       return { key: w[0], name: w[1], logo: w[3], cats: ['news'], sources: [w[2]], quality: '', flags: [], group: 'worldnews' };
@@ -472,7 +478,7 @@
     rendered = {};
     if (!rows.length || !all.length) { rowsEl.innerHTML = '<div class="empty">לא נמצאו ערוצים למדינה הזו. נסו מדינה אחרת מהתפריט העליון.</div>'; return; }
     rowsEl.innerHTML = rows.map(function (row, i) {
-      return '<section class="row' + (row.items === all ? ' all-row' : '') + '" data-r="' + i + '"><div class="row-title">' + esc(row.title) + ' <small>' + row.items.length + '</small></div><div class="track"></div></section>';
+      return '<section class="row' + (row.items === all ? ' all-row' : '') + '" data-r="' + i + '"><div class="row-title">' + esc(row.title) + '</div><div class="track"></div></section>';
     }).join('');
     ensureRendered();
   }
@@ -1658,6 +1664,7 @@
   var FTV_STREAM = 'https://r.il.cdn-redge.media/livehls/oil/freetv/live/';
   var FTV_CAT = { 'מוסיקלי': 'music', 'ילדים': 'kids', 'טבע': 'documentary', 'פעולה': 'movies', 'קומדיה': 'entertainment',
     'דרמה': 'entertainment', 'מתח': 'movies', 'טלנובלה': 'entertainment' };
+  var FTV_SAME = { 'baby': 81, 'sport 5 4k': 60, 'חינוכית': 80, 'מכאן': 33, 'ערוץ 9': 9, 'ערוץ 13': 13, 'ערוץ 11': 11, 'ערוץ 12': 12, 'ערוץ 14': 14, 'i24 עברית': 15, 'ערוץ הכנסת': 99 };
   function addFreeTvExtras(lives) {
     if (isRadio() || settings.country !== 'IL' || !lives || !lives.length || !all.length) return;
     var known = {}, have = {};
@@ -1671,8 +1678,13 @@
       var special = recent || /הופע|מופע|הצג|פסטיבל|קונצרט|אירוע|לייב|live|מיוחד|show/i.test(l.t);
       extra.push({ key: 'ftv.' + l.id, name: l.t.replace(/\s+/g, ' ').trim(), logo: l.logo ? (l.logo.indexOf('//') === 0 ? 'https:' + l.logo : l.logo) : '',
         cats: [], sources: [FTV_STREAM + slug + '/live.livx/playlist.m3u8'], quality: '', flags: [],
-        group: special ? 'special' : (FTV_CAT[l.cat] || 'other') });
+        group: special ? 'special' : (FTV_CAT[l.cat] || undefined) });
       known[slug] = 1;
+    });
+    var nums = {}; all.forEach(function (c) { var y = yesNum(c); if (y) nums[y] = 1; });
+    extra = extra.filter(function (c) {
+      if (!keepIL(c)) return false;
+      var y = FTV_SAME[c.name.toLowerCase()]; return !(y && nums[y]);
     });
     if (!extra.length) return;
     all = applyOrder(all.concat(extra));
@@ -2031,7 +2043,7 @@
         cards += '<div class="vc' + (r === vodR && c === vodC && !isTouch ? ' f' : '') + '" data-r="' + r + '" data-c="' + c + '"><div class="vi" style="background-image:url(\'' + esc(it.img) + '\')"></div><div class="vt">' + esc(it.t) + '</div></div>';
       }
       var shift = (!isTouch && r === vodR) ? Math.max(0, vodC - 2) * 318 : 0;
-      html += '<div class="vr"><h3>' + esc(row.title) + ' <small>' + row.items.length + '</small></h3><div class="vr-track" style="transform:translateX(' + shift + 'px)">' + cards + '</div></div>';
+      html += '<div class="vr"><h3>' + esc(row.title) + '</h3><div class="vr-track" style="transform:translateX(' + shift + 'px)">' + cards + '</div></div>';
     }
     $('vod-rows').innerHTML = html;
   }
