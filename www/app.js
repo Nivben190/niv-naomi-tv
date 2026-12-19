@@ -43,6 +43,13 @@
     } catch (e) {}
   }
 
+  // any code error is shown on screen (and kept), so a fault on a device we can't debug can be photographed
+  window.addEventListener('error', function (e) {
+    var msg = (e && (e.message || (e.error && e.error.message))) || 'שגיאה';
+    try { localStorage.setItem('tv.lastError', JSON.stringify({ m: msg, f: (e.filename || '') + ':' + (e.lineno || 0), t: Date.now(), ua: navigator.userAgent })); } catch (x) {}
+    try { var t = document.getElementById('toast'); t.textContent = 'תקלה: ' + msg + ' (שורה ' + (e.lineno || '?') + ')'; t.classList.add('show'); } catch (x) {}
+  });
+
   // ---------- storage ----------
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
