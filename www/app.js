@@ -1303,7 +1303,11 @@
   }
   // Kan's programme pages name the presenter and the regular hours (there is no longer description)
   var progInfo = load('tv.rinfo', {}), infoQueue = [], infoBusy = false;
-  function infoText(x) { return x ? [x.h ? 'מגיש/ה: ' + x.h : '', x.w ? 'משודרת ' + x.w : ''].filter(Boolean).join(' · ') : ''; }
+  function infoText(x) {
+    if (!x) return '';
+    var meta = [x.h ? 'מגיש/ה: ' + x.h : '', x.w ? 'משודרת ' + x.w : ''].filter(Boolean).join(' · ');
+    return [x.a || '', meta].filter(Boolean).join(' — ');
+  }
   function applyInfo(p) { var x = p && p.u && progInfo[p.u]; if (x && !p.d) p.d = infoText(x); }
   function wantInfo(p) {
     if (!p || !p.u || p.d) return;
@@ -1319,7 +1323,18 @@
       var hrs = (/class="program-hours"[^>]*>([^<]*)</.exec(html) || [])[1] || '';
       hrs = hrs.replace(/\s+/g, ' ').trim();
       var m = /^(.*?\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\s*(.*)$/.exec(hrs);
-      progInfo[u] = { h: m ? m[2] : '', w: m ? m[1].replace(/\s*-\s*/, '–') : '', at: Date.now() };
+      // a paragraph about the programme, where the page has one
+      var about = '';
+      try {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        Array.prototype.forEach.call(doc.querySelectorAll('script,style,nav,header,footer'), function (e) { e.parentNode.removeChild(e); });
+        var els = doc.querySelectorAll('main p, .banner-info p, article p, p');
+        for (var i = 0; i < els.length && !about; i++) {
+          var tx = els[i].textContent.replace(/\s+/g, ' ').trim();
+          if (tx.length > 70 && !/share|שיתוף|Chrome|cookie|עוגיות|כל הזכויות/i.test(tx)) about = tx.slice(0, 240) + (tx.length > 240 ? '…' : '');
+        }
+      } catch (e) {}
+      progInfo[u] = { h: m ? m[2] : '', w: m ? m[1].replace(/\s*-\s*/, '–') : '', a: about, at: Date.now() };
       save('tv.rinfo', progInfo);
       Object.keys(epg).forEach(function (id) { if (id.indexOf('radio:') === 0) epg[id].forEach(applyInfo); });
       epgChanged();
