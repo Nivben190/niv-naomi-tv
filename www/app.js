@@ -2277,12 +2277,37 @@
       $('vod').classList.add('hidden');
       vodFrom = { level: vodLevel };
       play(ch, [ch], false);
+      resumeVod(ch);
       mode = 'player'; document.body.classList.add('player');
       if (isTouch) enterFullscreen();
       showOSD();
     }).catch(function () { vodBusy = false; toast('לא הצלחתי לטעון את הפרק'); });
   }
+  // ---- where you stopped in each Kan programme: leave by mistake, come back, carry on from the same moment ----
+  function vodPos() { var m = load('tv.vodpos', {}); return m && typeof m === 'object' ? m : {}; }
+  function saveVodPos() {
+    if (!current || !current.vod || !video.duration) return;
+    var t = video.currentTime, d = video.duration, m = vodPos();
+    if (t < 20 || t > d - 60) delete m[current.key];                // barely started or practically over: start fresh next time
+    else m[current.key] = { t: Math.floor(t), at: Date.now() };
+    var ks = Object.keys(m); if (ks.length > 150) { ks.sort(function (a, b) { return m[a].at - m[b].at; }); ks.slice(0, ks.length - 150).forEach(function (k) { delete m[k]; }); }
+    save('tv.vodpos', m);
+  }
+  function resumeVod(ch) {
+    var p = vodPos()[ch.key]; if (!p) return;
+    var go = function () {
+      video.removeEventListener('loadedmetadata', go);
+      if (current !== ch) return;
+      if (video.duration && p.t < video.duration - 60) { video.currentTime = p.t; toast('ממשיכים מ-' + fmtClock(p.t) + ' · להתחלה: OK ← ⏮ מההתחלה'); }
+    };
+    if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go);
+  }
+  setInterval(function () { if (mode === 'player' && current && current.vod && !video.paused) saveVodPos(); }, 5000);
+  video.addEventListener('pause', saveVodPos);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveVodPos(); });
+  window.addEventListener('pagehide', saveVodPos);
   function exitVodPlayer() {
+    saveVodPos();
     cuHide(); plHide();
     stopPlayback(); $('tsbar').innerHTML = ''; clearInterval(tsTimer); document.body.classList.remove('cu', 'ts');
     document.body.classList.remove('player'); $('osd').classList.remove('show');
@@ -2290,7 +2315,7 @@
     mode = 'vod'; $('vod').classList.remove('hidden');
     if (vodLevel === 1) { $('vod-eps').classList.remove('hidden'); renderEps(); } else renderVod();
   }
-  video.addEventListener('ended', function () { if (current && current.vod && mode === 'player') { toast('הסתיים'); exitVodPlayer(); } });
+  video.addEventListener('ended', function () { if (current && current.vod) { var m = vodPos(); delete m[current.key]; save('tv.vodpos', m); } if (current && current.vod && mode === 'player') { toast('הסתיים'); exitVodPlayer(); } });
   function vodSeek(sec) {
     var d = video.duration || 0, t = Math.max(0, Math.min((d || 1e9) - 2, video.currentTime + sec));
     video.currentTime = t; showTs();

@@ -106,6 +106,11 @@ async def main():
       return lbl
     t3=await cur(); l=await bar_press('back'); t4=await cur(); res['button "'+l+'" goes back']=('אחורה' in l) and 20<t3-t4<40
     l=await bar_press('fwd'); t5=await cur(); res['button "'+l+'" goes forward']=('קדימה' in l) and 25<t5-t4<40
+    # left by mistake and back in: carries on from the same moment, not from the start
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3500)
+    t6=await cur(); res['back in: resumes where it stopped (%.0f→%.0f)'%(t5,t6)]=abs(t6-t5)<8 and t6>20
+    res['says so']='ממשיכים מ-' in await pg.evaluate("document.getElementById('toast').textContent")
     # OK menu: "from the start"
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
     for _ in range(4):
