@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_CHANNEL_UP:   forward = 427; break;
             case KeyEvent.KEYCODE_CHANNEL_DOWN: forward = 428; break;
             case KeyEvent.KEYCODE_PROG_YELLOW:  forward = 405; break;
+            case KeyEvent.KEYCODE_PROG_GREEN:   forward = 404; break;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
             case KeyEvent.KEYCODE_MEDIA_PLAY:
             case KeyEvent.KEYCODE_MEDIA_PAUSE:  forward = 10252; break;

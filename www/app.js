@@ -35,10 +35,10 @@
   if (isTouch) document.documentElement.classList.add('touch');
   if (isTizen) document.documentElement.classList.add('tizen');
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK_TIZEN: 10009, BACK_ESC: 27, BACKSPACE: 8,
-            CH_UP: 427, CH_DOWN: 428, YELLOW: 405, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19, INFO: 457, F: 70 };
+            CH_UP: 427, CH_DOWN: 428, YELLOW: 405, GREEN: 404, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19, INFO: 457, F: 70 };
   if (isTizen) {
     try {
-      ['ChannelUp', 'ChannelDown', 'ColorF2Yellow', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'Info',
+      ['ChannelUp', 'ChannelDown', 'ColorF2Yellow', 'ColorF1Green', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'Info',
        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (k) { tizen.tvinputdevice.registerKey(k); });
     } catch (e) {}
   }
@@ -48,7 +48,9 @@
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   var settings = load('tv.settings', { country: DEFAULT_COUNTRY, preview: true });
-  if (settings.media !== 'radio') settings.media = 'tv';
+  // the app always opens on TV — radio only when someone picks it (an update restart keeps the current mode)
+  settings.media = load('tv.resumeMedia', null) === 'radio' ? 'radio' : 'tv';
+  try { localStorage.removeItem('tv.resumeMedia'); } catch (e) {}
   function isRadio() { return settings.media === 'radio'; }
   // radio stations: the open Radio Browser directory (several mirrors), refreshed like the TV playlists
   var RADIO_HOSTS = ['de2.api.radio-browser.info', 'fi1.api.radio-browser.info', 'de1.api.radio-browser.info'];
@@ -466,6 +468,7 @@
     $('hero-tags').innerHTML = tags.join('');
     $('hero-sub').textContent = dead[ch.key] ? 'השידור לא היה זמין בניסיון האחרון' : (ch.flags.join(' · ') || '');
     var nn = nowNext(ch), he = $('hero-epg');
+    if (ch.radio) wantNowNextInfo(ch);
     if (nn) {
       he.innerHTML = (nn.now ? '<div class="e-now"><span class="e-lbl">עכשיו</span><span class="e-t">' + esc(nn.now.t) + '</span><span class="e-time">' + rng(nn.now) + '</span></div><div class="g-bar"><i style="width:' + pct(nn.now) + '%"></i></div>' +
         (nn.now.d ? '<p class="e-desc">' + esc(nn.now.d) + '</p>' : '') : '') +
@@ -934,6 +937,7 @@
     each('.w-watch', function (e) { e.textContent = r ? 'האזנה' : 'צפייה'; });
     each('.w-to', function (e) { e.textContent = r ? 'לתחנה' : 'לערוץ'; });
     each('.w-ch', function (e) { e.textContent = r ? 'תחנה' : 'ערוץ'; });
+    each('.w-switch', function (e) { e.textContent = r ? 'טלוויזיה' : 'רדיו'; });
   }
   function switchMedia(want) {
     if ((want === 'radio') === isRadio()) return;      // already there
@@ -1039,6 +1043,12 @@
     if (k >= 48 && k <= 57 && mode !== 'country' && mode !== 'guide') { digit(k - 48); return; }
     if (k >= 96 && k <= 105 && mode !== 'country') { digit(k - 96); return; }
     if (k === K.YELLOW || k === K.F) { toggleFav(mode === 'player' ? current : focusedChannel()); return; }
+    if (k === K.GREEN || k === 82 /* R */) {           // green key: TV <-> radio, from anywhere
+      if (mode === 'guide') closeGuide();
+      if (mode === 'country') closeCountries();
+      if (mode === 'player') exitPlayer();
+      switchMedia(isRadio() ? 'tv' : 'radio'); return;
+    }
     if (k === K.PLAY_PAUSE || k === K.PLAY || k === K.PAUSE) { if (video.paused) video.play(); else video.pause(); return; }
 
     if (mode === 'guide') {
@@ -1282,14 +1292,40 @@
       var o; try { o = JSON.parse(m[1]); } catch (e) { continue; }
       (o.SchedulelItems || []).forEach(function (it) {
         var s = Date.parse(it.StartingTime), e = Date.parse(it.EndingTime); if (!(s < e)) return;
-        var t = it.ProgramName || it.EpisodeName || (e - s <= 6 * 60000 ? 'מבזק חדשות' : ''); if (!t) return;
+        var t = it.ProgramName || it.EpisodeName || it.Description || (e - s <= 6 * 60000 ? 'מבזק חדשות' : ''); if (!t) return;
         var d = it.Description && it.Description !== t ? it.Description : (it.EpisodeName && it.EpisodeName !== t ? it.EpisodeName : '');
-        out.push({ t: t, s: s, e: e, d: (d || '').slice(0, 260), i: it.CoverImage ? encodeURI('https://www.kan.org.il' + it.CoverImage) : '' });
+        var p = { t: t, s: s, e: e, d: (d || '').slice(0, 260), i: it.CoverImage ? encodeURI('https://www.kan.org.il' + it.CoverImage) : '', u: it.ItemUrl || '' };
+        applyInfo(p); out.push(p);
       });
       break;   // the first block on a station page is that station
     }
     return out.sort(function (a, b) { return a.s - b.s; });
   }
+  // Kan's programme pages name the presenter and the regular hours (there is no longer description)
+  var progInfo = load('tv.rinfo', {}), infoQueue = [], infoBusy = false;
+  function infoText(x) { return x ? [x.h ? 'מגיש/ה: ' + x.h : '', x.w ? 'משודרת ' + x.w : ''].filter(Boolean).join(' · ') : ''; }
+  function applyInfo(p) { var x = p && p.u && progInfo[p.u]; if (x && !p.d) p.d = infoText(x); }
+  function wantInfo(p) {
+    if (!p || !p.u || p.d) return;
+    var x = progInfo[p.u];
+    if (x && Date.now() - x.at < 14 * 864e5) { applyInfo(p); return; }
+    if (infoQueue.indexOf(p.u) < 0) infoQueue.push(p.u);
+    if (!infoBusy) nextInfo();
+  }
+  function nextInfo() {
+    var u = infoQueue.shift(); if (!u) { infoBusy = false; return; }
+    infoBusy = true;
+    fetchText('https://www.kan.org.il' + u, 15000).then(function (html) {
+      var hrs = (/class="program-hours"[^>]*>([^<]*)</.exec(html) || [])[1] || '';
+      hrs = hrs.replace(/\s+/g, ' ').trim();
+      var m = /^(.*?\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\s*(.*)$/.exec(hrs);
+      progInfo[u] = { h: m ? m[2] : '', w: m ? m[1].replace(/\s*-\s*/, '–') : '', at: Date.now() };
+      save('tv.rinfo', progInfo);
+      Object.keys(epg).forEach(function (id) { if (id.indexOf('radio:') === 0) epg[id].forEach(applyInfo); });
+      epgChanged();
+    }).catch(function () {}).then(function () { setTimeout(nextInfo, 200); });
+  }
+  function wantNowNextInfo(ch) { var nn = nowNext(ch); if (nn) { wantInfo(nn.now); wantInfo(nn.next); } }
   function loadRadioEpg(force) {
     if (!isRadio() || settings.country !== 'IL' || !all.length || radioEpgBusy) return;
     if (!force && Date.now() - radioEpgAt < 30 * 60 * 1000) return;
@@ -1309,7 +1345,10 @@
       var slug = todo.shift(); if (!slug) { radioEpgBusy = false; return; }
       fetchText('https://www.kan.org.il/content/kan/' + slug + '/', 20000).then(function (html) {
         var items = parseKanSchedule(html);
-        if (items.length) { epg['radio:' + slug] = items; save('tv.repg.' + slug, { at: Date.now(), items: items }); epgChanged(); }
+        if (items.length) {
+          epg['radio:' + slug] = items; save('tv.repg.' + slug, { at: Date.now(), items: items }); epgChanged();
+          all.forEach(function (ch) { if (epgOf[ch.key] === 'radio:' + slug) wantNowNextInfo(ch); });
+        }
       }).catch(function () {}).then(function () { setTimeout(next, 300); });
     })();
   }
@@ -1406,6 +1445,7 @@
     $('g-date').textContent = (new Date(gStart).toDateString() === new Date().toDateString() ? 'היום · ' : '') + dl;
     // top panel: the selected programme
     var p2 = gSel && gSel.p, d = $('g-detail');
+    wantInfo(p2);
     if (!p2) { d.innerHTML = '<div class="g-dtext"><div class="g-dtitle">' + esc(gSel ? gSel.ch.name : '') + '</div></div>'; return; }
     var isLive = p2.s <= nowT && p2.e > nowT, ch2 = gSel.ch;
     var pic = p2.i ? '<img src="' + esc(p2.i) + '" onerror="this.style.display=\'none\'">' : (ch2.logo ? '<img class="lg" src="' + esc(ch2.logo) + '">' : '');
@@ -1470,6 +1510,7 @@
     try {
       localStorage.setItem('tv.justUpdated', '1');
       if (mode === 'player' && current) localStorage.setItem('tv.resume', JSON.stringify({ k: current.key, t: Date.now() }));
+      if (isRadio()) localStorage.setItem('tv.resumeMedia', '"radio"');
     } catch (e) {}
     location.reload();
   }

@@ -380,3 +380,5 @@ body.radio #stage-logo{width:36%;height:42%;max-width:none;max-height:none}
 .top-btn{white-space:nowrap}
 .top-btn.icon-only span+span{display:none}
 .top-btn.off{opacity:.55}
+kbd.g{color:#2ecc71;border-color:#2ecc71}
+html.touch .k-green{display:none}
