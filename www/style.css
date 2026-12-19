@@ -373,3 +373,4 @@ body.radio #stage.playing #eq{display:flex}
 @keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 html.touch #eq{width:90px;height:34px}
 html.touch #eq i{width:12px}
+body.radio #stage-logo{width:36%;height:42%;max-width:none;max-height:none}

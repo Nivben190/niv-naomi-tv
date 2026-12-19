@@ -283,7 +283,7 @@
   // well-known Israeli stations: one card each (the directory lists many copies), Hebrew name, fixed place
   var KNOWN_RADIO = [
     ['kanbet', 'כאן ב', 'כאן ב', 'main', /kan.?(reshet.?)?bet|reshet.?bet|kan_bet|kan_reshet_bet|כאן ב(?![א-ת])|רשת ב/i],
-    ['glz', 'גלצ', 'גלי צה״ל', 'main', /galei.?(zahal|tsahal|tzahal)|glz_mp3|(^|[^ג])גלצ|גלי צה/i],
+    ['glz', 'גלצ', 'גלי צה״ל', 'main', /^(?!.*(glglz|galgalatz|galgalaz|גלגלצ)).*(galei.?(zahal|tsahal|tzahal)|\/glz_mp3|גלצ|גלי צה)/i],
     ['glglz', 'גלגלצ', 'גלגלצ', 'main', /glglz|galgalatz|galgalaz|גלגלצ/i],
     ['kangimel', 'כאן ג', 'כאן גימל', 'main', /gimm?el|גימל/i],
     ['kan88', '88', 'כאן 88', 'main', /kan.?88|kan_88|^88 ?fm/i],
@@ -326,6 +326,7 @@
     list.forEach(function (st) {
       var url = st.url_resolved || st.url; if (!url || st.lastcheckok === 0) return;
       var name = (st.name || '').replace(/^#\s*/, '').replace(/\s+/g, ' ').trim(); if (!name) return;
+      name = name.replace(/^radios 100 ?fm\s*-\s*100%\s*/i, '100FM ').replace(/\?{2,}\s*(-\s*)?/g, '').trim() || name;
       var dig = /radios-audio\/100([a-z][a-z0-9]+)\//i.exec(url);                  // 100FM's digital channels share one name
       if (dig && /^radios 100 ?fm$/i.test(name)) name = '100FM ' + dig[1].charAt(0).toUpperCase() + dig[1].slice(1);
       var hay = name + ' ' + url, known = null, rank = 999;
