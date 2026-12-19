@@ -1628,10 +1628,19 @@
   }
   function resumeAfterUpdate() {
     var r = null; try { r = JSON.parse(localStorage.getItem('tv.resume') || 'null'); localStorage.removeItem('tv.resume'); } catch (e) {}
-    if (localStorage.getItem('tv.justUpdated')) { localStorage.removeItem('tv.justUpdated'); toast('האפליקציה עודכנה לגרסה החדשה'); }
+    // first run of a new version, however it arrived (while open, or loaded at start-up): say so once
+    var mine = window.APP_V || 0, last = +(localStorage.getItem('tv.lastRunV') || 0);
+    try { localStorage.setItem('tv.lastRunV', String(mine)); localStorage.removeItem('tv.justUpdated'); } catch (e) {}
+    if (last && mine > last) toast('האפליקציה עודכנה לגרסה החדשה · ' + verText());
     if (!r || Date.now() - r.t > 5 * 60 * 1000) return;
     for (var i = 0; i < all.length; i++) if (all[i].key === r.k) { enterPlayer(all[i], all); return; }
   }
+  function verText() {
+    var v = window.APP_V; if (!v || v > 4e9) return '';
+    var d = new Date(v * 1000), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getDate() + '.' + (d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  try { var vf = document.getElementById('ver'); if (vf && verText()) vf.textContent = 'גרסה ' + verText(); } catch (e) {}
   window.tvCheckUpdate = checkUpdate;
   window.tvResume = function () { if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
   setTimeout(checkUpdate, 3000);

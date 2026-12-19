@@ -14,7 +14,7 @@ run "Samsung: play + switch channel"                     "zap: .* -> .* \| playi
 run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: Keshet" python3 mobile.py
 run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 order.py
 build 1000
-run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True" python3 update2.py
+run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| toast: האפליקציה עודכנה" python3 update2.py
 build 9999999999
 run "TV: yes channel numbers, typing 55, up = higher number, instant radio switch" "NUMBERS PASS" python3 numbers_test.py
 run "TV + phone: TV guide screen"                        "phone errors: \[\]" python3 guide_test.py

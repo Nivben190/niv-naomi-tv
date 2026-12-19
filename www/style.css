@@ -449,3 +449,5 @@ html.touch #rnow .rn-next{display:block;font-size:12px;margin-top:3px}
 html.touch body.radio #tctrl{top:10px;bottom:auto}
 .hints>span{white-space:nowrap}
 .hints{flex-wrap:nowrap}
+#ver{color:var(--dim);opacity:.7;font-size:17px;white-space:nowrap;margin-inline-start:18px}
+html.touch #ver{order:2;font-size:11px;margin:0 auto 0 8px}
