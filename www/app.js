@@ -33,6 +33,16 @@
   var isTouch = !isTizen && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isTouch) document.documentElement.classList.add('touch');
+  // A phone set to "large font" enlarges only the text (in an app it isn't the browser's zoom), so card texts ran into each other.
+  // Measure how much bigger text comes out and scale the whole page down by the same amount: same look, nothing overlaps.
+  (function fixTextScale() {
+    if (!isTouch || !document.body) return;
+    var t = document.createElement('div');
+    t.style.cssText = 'position:absolute;visibility:hidden;left:-999px;top:0;font-size:100px;line-height:1;font-family:sans-serif';
+    t.textContent = 'X'; document.body.appendChild(t);
+    var sc = t.getBoundingClientRect().height / 100; document.body.removeChild(t);
+    if (sc > 1.08 && sc < 4) document.documentElement.style.zoom = (1 / sc).toFixed(3);
+  })();
   var isWebOS = /Web0S|webOS|NetCast/i.test(navigator.userAgent) || typeof window.webOS !== 'undefined';
   if (isTizen) document.documentElement.classList.add('tizen');
   if (isWebOS) document.documentElement.classList.add('webos');
