@@ -52,6 +52,7 @@
       <div id="stage-mono"></div>
       <img id="stage-logo" alt="">
       <div id="eq"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="tsbar"></div>
       <div id="rnow"></div>
       <div id="stage-status"></div>
       <div id="osd">
@@ -62,13 +63,17 @@
           <div class="osd-meta"><span id="osd-meta"></span> <b id="osd-res"></b></div>
           <div id="osd-epg"></div>
         </div>
-        <div class="osd-keys"><span>▲▼ החלפת <span class="w-ch">ערוץ</span></span><span>חזור — לרשימה</span></div>
+        <div class="osd-keys"><span>▲▼ החלפת <span class="w-ch">ערוץ</span></span><span class="cu-hint">◀ 30 שנ׳ אחורה · <b class="k-red">●</b> מההתחלה</span><span>חזור — לרשימה</span></div>
       </div>
       <div id="numentry"></div>
       <div id="tctrl">
         <button data-t="close" class="only-player" aria-label="סגירה">✕</button>
         <button data-t="prev" class="only-player" aria-label="ערוץ קודם">▲</button>
         <button data-t="next" class="only-player" aria-label="ערוץ הבא">▼</button>
+        <button data-t="start" class="only-cu" aria-label="מההתחלה">⏮</button>
+        <button data-t="back30" class="only-cu" aria-label="30 שניות אחורה">⏪</button>
+        <button data-t="fwd30" class="only-ts" aria-label="30 שניות קדימה">⏩</button>
+        <button data-t="live" class="only-ts" aria-label="שידור חי">●</button>
         <button data-t="fav" aria-label="מועדפים">★</button>
         <button data-t="full" class="only-browse" aria-label="מסך מלא">⛶</button>
       </div>
@@ -94,7 +99,7 @@
   <div id="toast"></div>
 </div>
 <script src="vendor/hls.min.js"></script>
-<script>window.APP_V = __APP_V__;</script>
+<script>window.APP_V = __APP_V__; window.APP_VER = '__APP_VER__';</script>
 <script src="app.js"></script>
 </body>
 </html>

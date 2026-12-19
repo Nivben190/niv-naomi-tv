@@ -451,3 +451,25 @@ html.touch body.radio #tctrl{top:10px;bottom:auto}
 .hints{flex-wrap:nowrap}
 #ver{color:var(--dim);opacity:.7;font-size:17px;white-space:nowrap;margin-inline-start:18px}
 html.touch #ver{order:2;font-size:11px;margin:0 auto 0 8px}
+
+/* catch-up / time-shift */
+#tsbar{position:absolute;top:18px;left:18px;right:18px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;z-index:4;pointer-events:none}
+#tsbar:empty{display:none}
+#tsbar .ts-badge{background:#e8b07a;color:#1a0a10;font-weight:800;border-radius:12px;padding:6px 14px;font-size:22px}
+#tsbar .ts-prog{color:#fff;font-size:22px;font-weight:700;text-shadow:0 2px 8px #000}
+#tsbar .ts-keys{color:rgba(255,255,255,.85);font-size:18px;text-shadow:0 2px 8px #000}
+body.player #tsbar .ts-badge,body.player #tsbar .ts-prog{font-size:30px}
+body.player #tsbar .ts-keys{font-size:24px}
+b.k-red{color:#ff4d4d}b.k-blue{color:#4da3ff}
+.cu-hint{display:none}
+body.cu .cu-hint{display:inline}
+#tctrl .only-cu,#tctrl .only-ts{display:none}
+body.player.cu #tctrl .only-cu{display:flex}
+body.player.ts #tctrl .only-ts{display:flex}
+html.touch #tsbar{top:8px;left:8px;right:8px;gap:4px 8px}
+html.touch #tsbar .ts-badge{font-size:12px;padding:3px 8px}
+html.touch #tsbar .ts-prog{font-size:12px}
+html.touch #tsbar .ts-keys{display:none}
+
+/* TV: in full screen the channel list is not drawn at all (switching channels then costs no redraw) */
+html:not(.touch) body.player #rows-viewport,html:not(.touch) body.player .hero-info{visibility:hidden}
