@@ -87,7 +87,8 @@ def main(out):
             for child in p: q.append(child)
             n += 1
     d = os.path.dirname(out) or '.'
-    body = ET.tostring(tv, encoding='utf-8', xml_declaration=True)
+    ET.indent(tv, space='  ')                          # one element per line, like every other XMLTV guide
+    body = b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE tv SYSTEM "xmltv.dtd">\n' + ET.tostring(tv, encoding='utf-8') + b'\n'
     open(os.path.join(d, 'il-epg.xml'), 'wb').write(body)
     with gzip.open(os.path.join(d, 'il-epg.xml.gz'), 'wb') as g: g.write(body)
 
