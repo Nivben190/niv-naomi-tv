@@ -2023,7 +2023,7 @@
     ['plays', '🎭 הצגות ותיאטרון', null, /תיאטר|הצג|מחזה|מחזמר/],
     ['shows', '🎤 הופעות וקונצרטים', null, /הופע|מופע|קונצרט|חגיג|ג'אז|ג׳אז|פסטיבל(?! הזמר)|לילות|שירה בציבור|צוותא|מחווה|יום הולדת|שרים/],
     ['euro', '🇪🇺 אירוויזיון', null, /אירוויזיון|אירווזיון|eurovision/i],
-    ['fest', '🏆 פסטיבלי זמר', null, /פסטיבל הזמר|פסטיבל הפזמון|פסטיבל שירי|eurovision-2023/],
+    ['fest', '🏆 פסטיבלי זמר', null, /פסטיבלי? ה?זמר|פסטיבל הפזמון|פסטיבל שירי|ימי הפסטיבלים|eurovision-2023/],
     ['box', '🆕 כאן BOX — סדרות ותוכניות', '/lobby/kan-box/'],
     ['news', '📰 אקטואליה ותחקירים', '/lobby/newstv/'],
     ['series', '🎞 סדרות מהארכיון', '/lobby/series/'],
@@ -2033,7 +2033,7 @@
     ['sport', '⚽ כאן ספורט', '/lobby/kan_sport/'],
     ['music', '🎶 עוד מוזיקה מהארכיון', '/lobby/archive_music/']
   ];
-  var THEMED = ['euro', 'plays', 'shows', 'fest'];   // order they are tried in: Eurovision first, so "קדם אירוויזיון" isn't taken as a festival
+  var THEMED = ['euro', 'plays', 'fest', 'shows'];   // order they are tried in: Eurovision first, so "קדם אירוויזיון" isn't taken as a festival
   var vodGen = 0, vodRows = [], vodBase = [], vodR = 0, vodC = 0, vodLevel = 0, vodProg = null, vodEps = [], vodE = 0, vodBusy = false, vodFrom = null, vodQ = '';
   function cleanTitle(s) {
     s = (s || '').replace(/Poster Image (Small|Big)[^|]*?\d+\s*[xX]\s*\d+\s*(\(\d+\))?/g, '').replace(/\d*\s*Cover Image\s*\d+\s*[xX]\s*\d+\s*(\(\d+\))?/gi, '')
@@ -2064,7 +2064,7 @@
   }
   // the library: Kan's lobby pages, fetched together, sorted into rows; kept for 12 hours
   function loadVodCatalog(onPart) {
-    var c = load('tv.vod.cat4', null);
+    var c = load('tv.vod.cat5', null);
     if (c && c.rows && Date.now() - c.at < (c.full ? 12 : 1) * 3600e3) return Promise.resolve(c.rows);
     var got = {};
     var pages = VOD_ROWS.filter(function (r) { return r[2]; });
@@ -2097,11 +2097,11 @@
     })).then(function () {
       var rowsOut = build();
       var n = Object.keys(got).length;
-      if (gen === vodGen && n) save('tv.vod.cat4', { at: Date.now(), full: n === pages.length, rows: rowsOut });   // a part missing: try again within the hour
+      if (gen === vodGen && n) save('tv.vod.cat5', { at: Date.now(), full: n === pages.length, rows: rowsOut });   // a part missing: try again within the hour
       return rowsOut;
     });
   }
-  function vodComplete() { var c = load('tv.vod.cat4', null); return !!(c && c.rows); }
+  function vodComplete() { var c = load('tv.vod.cat5', null); return !!(c && c.rows); }
   function openVod() {
     clearTimeout(previewT);
     mode = 'vod'; vodLevel = 0;

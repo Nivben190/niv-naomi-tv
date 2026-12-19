@@ -40,6 +40,11 @@ async def main():
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
     rows=await pg.evaluate("()=>[...document.querySelectorAll('#vod .vr h3')].map(h=>h.textContent)")
     res['rows']=rows; res['plays row first']=bool(rows) and 'הצגות' in rows[0]
+    cat0=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat5')||'{}')")
+    byrow={r['title']:[i['t'] for i in r['items']] for r in cat0.get('rows',[])}
+    res['by row']=byrow
+    res['festival tribute in festivals, not concerts']=any('פסטיבל' in t for t in byrow.get('🏆 פסטיבלי זמר',[])) and not any('פסטיבלי הזמר' in t for t in byrow.get('🎤 הופעות וקונצרטים',[]))
+    res['no Eurovision in concerts']=not any('אירוויזיון' in t for t in byrow.get('🎤 הופעות וקונצרטים',[]))
     res['festival row']=any('אירוויזיון' in r for r in rows); res['shows row']=any('הופעות' in r for r in rows)
     # the whole library: other series land in their own row; search finds programmes by name
     await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(200)
@@ -63,7 +68,7 @@ async def main():
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
     res['back to results']=await pg.evaluate("!document.getElementById('vod').classList.contains('hidden')")
     await pg.evaluate("document.getElementById('vod-q').value=''; document.getElementById('vod-q').dispatchEvent(new Event('input'))"); await pg.wait_for_timeout(500)
-    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat4')||'{}')")
+    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat5')||'{}')")
     res['other series in their row']=any(r['title'].startswith('🎞') and any(i['t']=='משהו אחר' for i in r['items']) for r in cat.get('rows',[]))
     res['more-music row (4th)']=[r['title'] for r in cat.get('rows',[])][-1:]==['🎶 עוד מוזיקה מהארכיון']
     res['poster title cleaned']=any(i['t']=='בטברנה' for r in cat.get('rows',[]) for i in r['items'])
