@@ -19,6 +19,7 @@ async def main():
       u=r.request.url; H={'access-control-allow-origin':'*','content-type':'text/html; charset=utf-8'}
       if 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=m3u,headers={'access-control-allow-origin':'*'})
       elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
+      elif 'kan-index.json' in u: await r.fulfill(body=json.dumps({'at':1,'p':[['שישי בטברנה','/content/archive1/vod/p-1080443/','']],'e':[[0,'פרק 3 | גידי גוב בטברנה','s1/55/']]}),headers={'access-control-allow-origin':'*','content-type':'application/json'})
       elif 'kan.org.il/lobby/archive_music' in u: await r.fulfill(body=MUSIC,headers=H)
       elif 'kan.org.il/lobby/series' in u: await r.fulfill(body=SERIES,headers=H)
       elif 'kan.org.il/content/archive1/projects/p-839450/s1/84' in u: await r.fulfill(body=EP,headers=H)
@@ -51,6 +52,16 @@ async def main():
     res['typing s/l/r not taken as shortcuts']=await pg.evaluate("document.body.classList.contains('radio')")==False
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
     res['OK leaves the box, focus on result']=await pg.evaluate("document.activeElement.id!=='vod-q' && !!document.querySelector('#vod .vc.f')")
+    # episodes too: "גידי" finds an episode inside a programme, OK plays it
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(150)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+    await pg.evaluate("document.getElementById('vod-q').value=''"); await pg.keyboard.type('גידי'); await pg.wait_for_timeout(1200)
+    res['episode search row']=await pg.evaluate("[...document.querySelectorAll('#vod .vr h3')].map(h=>h.textContent)[0]")
+    res['finds episode by name']=await pg.evaluate("[...document.querySelectorAll('#vod .vr')][0].textContent.includes('גידי גוב')")
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3500)
+    res['episode plays']=await pg.evaluate("document.body.classList.contains('player') && document.getElementById('osd-title').textContent.includes('גידי')")
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
+    res['back to results']=await pg.evaluate("!document.getElementById('vod').classList.contains('hidden')")
     await pg.evaluate("document.getElementById('vod-q').value=''; document.getElementById('vod-q').dispatchEvent(new Event('input'))"); await pg.wait_for_timeout(500)
     cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat3')||'{}')")
     res['other series in their row']=any(r['title'].startswith('🎞') and any(i['t']=='משהו אחר' for i in r['items']) for r in cat.get('rows',[]))

@@ -2085,10 +2085,33 @@
           if (!seen[it.href] && words.every(function (w) { return txt.indexOf(w) >= 0; })) { seen[it.href] = 1; hits.push(it); }
         });
       });
-      vodRows = [{ k: 'q', title: hits.length ? '🔎 תוצאות עבור "' + vodQ + '"' : '🔎 לא נמצא "' + vodQ + '" — נסו מילה אחרת', items: hits }].concat(vodBase);
+      var epHits = searchEpisodes(words);
+      var res = [{ k: 'q', title: hits.length || epHits.length ? '🔎 תוכניות: "' + vodQ + '"' : (kanIdx ? '🔎 לא נמצא "' + vodQ + '" — נסו מילה אחרת' : '🔎 מחפש…'), items: hits }];
+      if (epHits.length) res.push({ k: 'qe', title: '🎬 פרקים: "' + vodQ + '"', items: epHits });
+      if (!hits.length && epHits.length) res.shift();
+      vodRows = res.concat(vodBase);
+      if (!kanIdx) loadKanIndex(function () { if (vodQ) vodSearch(vodQ); });
     }
     vodR = vodQ ? 0 : vodR; vodC = 0;
     renderVod();
+  }
+  // episode titles: a daily-built index (kan-index.json next to the app), downloaded only when searching
+  var kanIdx = null, kanIdxBusy = false;
+  function loadKanIndex(done) {
+    if (kanIdx || kanIdxBusy) return; kanIdxBusy = true;
+    fetchText(UPDATE_BASE + 'kan-index.json', 30000).then(function (t) {
+      try { kanIdx = JSON.parse(t); } catch (e) { kanIdx = { p: [], e: [] }; }
+      kanIdxBusy = false; done();
+    }).catch(function () { kanIdxBusy = false; kanIdx = { p: [], e: [] }; done(); });
+  }
+  function searchEpisodes(words) {
+    if (!kanIdx || !kanIdx.e) return [];
+    var out = [], P = kanIdx.p;
+    for (var i = 0; i < kanIdx.e.length && out.length < 150; i++) {
+      var e = kanIdx.e[i], p = P[e[0]] || [], txt = (e[1] + ' ' + (p[0] || '')).toLowerCase();
+      if (words.every(function (w) { return txt.indexOf(w) >= 0; })) out.push({ t: e[1], d: p[0] || '', img: p[2] || '', href: e[2][0] === '/' ? e[2] : (p[1] || '') + e[2], ep: 1, pt: p[0] || '' });   // v2: episode path after the programme's
+    }
+    return out;
   }
   var vodQT = null;
   $('vod-q').addEventListener('input', function () { clearTimeout(vodQT); var v = this.value; vodQT = setTimeout(function () { vodSearch(v); }, 250); });
@@ -2125,7 +2148,9 @@
   function vodOK() {
     if (vodLevel === 1) { playEpisode(vodEps[vodE]); return; }
     if (vodR < 0) { var q = $('vod-q'); q.focus(); try { q.click(); } catch (e) {} return; }      // the TV shows its keyboard
-    var it = vodRows[vodR] && vodRows[vodR].items[vodC]; if (it) openProgram(it);
+    var it = vodRows[vodR] && vodRows[vodR].items[vodC]; if (!it) return;
+    if (it.ep) { vodProg = { t: it.pt, img: it.img, d: '' }; playEpisode({ href: it.href, t: it.t }); return; }   // an episode found by search: play it
+    openProgram(it);
   }
   // keys while typing in the search box: letters go to the box; OK / ▼ finish, back clears and leaves
   function vodTyping(e) {
@@ -2227,7 +2252,7 @@
   }
   $('vod').addEventListener('click', function (e) {
     var vc = e.target.closest && e.target.closest('.vc'), ve = e.target.closest && e.target.closest('.ve-it');
-    if (vc) { vodR = +vc.getAttribute('data-r'); vodC = +vc.getAttribute('data-c'); openProgram(vodRows[vodR].items[vodC]); }
+    if (vc) { vodR = +vc.getAttribute('data-r'); vodC = +vc.getAttribute('data-c'); vodOK(); }
     else if (ve) { vodE = +ve.getAttribute('data-i'); renderEps(); playEpisode(vodEps[vodE]); }
   });
 

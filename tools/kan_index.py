@@ -2,7 +2,8 @@
 """Builds www/kan-index.json: every programme and episode title in Kan's free library, for the app's search.
 
 Runs on GitHub once a day (pages workflow). The app downloads the file only when the viewer searches.
-Format: {"at": epoch, "p": [[title, href, img], ...], "e": [[programme_index, title, href], ...]}
+Format: {"at": epoch, "v": 2, "p": [[title, href, img], ...], "e": [[programme_index, title, href after the programme href], ...]}
+GitHub's servers can't reach kan.org.il (Israel only), so the index is also built from a browser in Israel and committed.
 """
 import concurrent.futures as cf, html, json, re, sys, time, urllib.request
 from html.parser import HTMLParser
@@ -108,8 +109,9 @@ def main(out):
     eps = []
     with cf.ThreadPoolExecutor(16) as ex:
         for i, res in enumerate(ex.map(episodes, progs)):
-            for t, h in res: eps.append([i, t, h])
-    json.dump({'at': int(time.time()), 'p': progs, 'e': eps}, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            base = progs[i][1]
+            for t, h in res: eps.append([i, t, h[len(base):] if h.startswith(base) else h])
+    json.dump({'at': int(time.time()), 'v': 2, 'p': progs, 'e': eps}, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('episodes:', len(eps), 'in', int(time.time() - t0), 's', file=sys.stderr)
     return 0
 
