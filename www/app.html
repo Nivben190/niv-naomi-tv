@@ -22,12 +22,13 @@
     <div class="brand" dir="ltr"><b>Hila</b>&nbsp;TV<span class="brand-dot"></span></div>
     <nav class="top-actions">
       <button class="top-btn" data-action="country"><span id="country-flag">🌍</span><span id="country-name">בחירת מדינה</span></button>
-      <button class="top-btn media-btn" data-action="media"><span id="media-icon">📻</span><span id="media-label">רדיו</span></button>
-      <button class="top-btn" data-action="guide"><span>☰</span><span>מדריך שידורים</span></button>
-      <button class="top-btn" data-action="order"><span>⇅</span><span id="order-label">סידור ערוצים</span></button>
+      <button class="top-btn seg seg-tv" data-action="tv"><span>📺</span><span>טלוויזיה</span></button>
+      <button class="top-btn seg seg-radio" data-action="radio"><span>📻</span><span>רדיו</span></button>
+      <button class="top-btn" data-action="guide"><span>☰</span><span>מדריך</span></button>
+      <button class="top-btn" data-action="order"><span>⇅</span><span id="order-label">סידור</span></button>
       <button class="top-btn edit-only" data-action="reset"><span>↺</span><span>איפוס סדר</span></button>
-      <button class="top-btn" data-action="preview"><span>👁</span><span id="preview-label">תצוגה מקדימה: פועלת</span></button>
-      <button class="top-btn" data-action="refresh"><span>⟳</span><span>רענון</span></button>
+      <button class="top-btn" data-action="preview"><span>👁</span><span id="preview-label">תצוגה מקדימה</span></button>
+      <button class="top-btn icon-only" data-action="refresh" title="רענון" aria-label="רענון"><span>⟳</span><span>רענון</span></button>
     </nav>
     <div id="clock">--:--</div>
   </header>
@@ -40,9 +41,9 @@
       <div id="hero-epg" style="display:none"></div>
       <p id="hero-sub" class="hero-sub"></p>
       <div class="hints">
-        <span class="k-ok"><kbd>OK</kbd> צפייה</span>
+        <span class="k-ok"><kbd>OK</kbd> <span class="w-watch">צפייה</span></span>
         <span><kbd class="y">●</kbd> או לחיצה ארוכה על OK — מועדפים</span>
-        <span><kbd>0-9</kbd> מעבר לערוץ</span>
+        <span><kbd>0-9</kbd> מעבר <span class="w-to">לערוץ</span></span>
       </div>
     </div>
     <div id="stage">
@@ -59,7 +60,7 @@
           <div class="osd-meta"><span id="osd-meta"></span> <b id="osd-res"></b></div>
           <div id="osd-epg"></div>
         </div>
-        <div class="osd-keys"><span>▲▼ החלפת ערוץ</span><span>חזור — לרשימה</span></div>
+        <div class="osd-keys"><span>▲▼ החלפת <span class="w-ch">ערוץ</span></span><span>חזור — לרשימה</span></div>
       </div>
       <div id="numentry"></div>
       <div id="tctrl">

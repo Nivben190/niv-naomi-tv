@@ -349,7 +349,7 @@
         // fastest, most reliable first: https before http, direct audio before HLS, better bitrate first
         c.sources.push(url);
         c.srcRank.push((/^https:/.test(url) ? 0 : 100) + ((st.hls || /\.m3u8/i.test(url)) ? 10 : 0) - Math.min(9, Math.round((st.bitrate || 0) / 40)));
-        if ((st.bitrate || 0) > (parseInt(c.quality, 10) || 0)) c.quality = st.bitrate + 'kbps';
+
       }
     });
     return order.map(function (k) {
@@ -386,7 +386,7 @@
     var f = favs.map(byKey).filter(Boolean);
     var r = recent.map(byKey).filter(Boolean);
     if (f.length) rows.push({ title: '★ המועדפים שלי', items: f });
-    if (r.length) rows.push({ title: 'נצפו לאחרונה', items: r.slice(0, 12) });
+    if (r.length) rows.push({ title: recentTitle(), items: r.slice(0, 12) });
     var groups = {}, GH = isRadio() ? RGROUP_HE : GROUP_HE;
     all.forEach(function (ch) { var g = groupOf(ch); (groups[g] = groups[g] || []).push(ch); });
     groupList().forEach(function (g) {
@@ -483,10 +483,13 @@
   function setStageLogo(ch) {
     var img = $('stage-logo'), mono = $('stage-mono');
     stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
-    img.onerror = function () { img.style.display = 'none'; mono.textContent = monoOf(ch); };   // before src: a cached failure fires at once
+    // the monogram shows at once and stays until the logo has really loaded: never an empty screen
+    mono.textContent = monoOf(ch);
     mono.style.fontSize = monoOf(ch).length > 3 ? '120px' : '';
-    if (ch.logo) { img.style.display = ''; mono.textContent = ''; img.src = ch.logo; }
-    else { img.style.display = 'none'; img.removeAttribute('src'); mono.textContent = monoOf(ch); }
+    img.onerror = function () { img.style.display = 'none'; mono.textContent = monoOf(ch); };
+    img.onload = function () { if (img.style.display !== 'none') mono.textContent = ''; };
+    if (ch.logo) { img.style.display = ''; img.src = ch.logo; }
+    else { img.style.display = 'none'; img.removeAttribute('src'); }
     stage.classList.remove('playing');
   }
 
@@ -754,7 +757,7 @@
     clearInterval(deepT);
     if (!isTouch) video.muted = true;
     leaveFullscreen();
-    var hadRecent = rows.some(function (r) { return r.title === 'נצפו לאחרונה'; });
+    var hadRecent = rows.some(function (r) { return r.title === recentTitle(); });
     var key = focusedChannel() && focusedChannel().key, title = rows[focus.r] && rows[focus.r].title;
     buildRows();
     if (!hadRecent) { // keep focus on the same row after "recently watched" appears
@@ -922,17 +925,23 @@
     for (var i = 0; i < b.length; i++) if (b[i].getAttribute('data-action') === action) return i;
     return 0;
   }
+  function recentTitle() { return isRadio() ? 'הושמעו לאחרונה' : 'נצפו לאחרונה'; }
+  // TV / radio switch: two buttons, the current one lit; every label follows the mode
   function updateMediaButton() {
     var r = isRadio();
-    $('media-icon').textContent = r ? '📺' : '📻';
-    $('media-label').textContent = r ? 'טלוויזיה' : 'רדיו';
+    each('.seg-tv', function (b) { b.classList.toggle('on', !r); });
+    each('.seg-radio', function (b) { b.classList.toggle('on', r); });
+    each('.w-watch', function (e) { e.textContent = r ? 'האזנה' : 'צפייה'; });
+    each('.w-to', function (e) { e.textContent = r ? 'לתחנה' : 'לערוץ'; });
+    each('.w-ch', function (e) { e.textContent = r ? 'תחנה' : 'ערוץ'; });
   }
-  function switchMedia() {
+  function switchMedia(want) {
+    if ((want === 'radio') === isRadio()) return;      // already there
     if (editing) setEditing(false);
-    settings.media = isRadio() ? 'tv' : 'radio'; save('tv.settings', settings);
+    settings.media = want; save('tv.settings', settings);
     stopPlayback(); picked = null;
     toast(isRadio() ? '📻 רדיו' : '📺 טלוויזיה');
-    loadChannels().then(function () { focus = { zone: 'rows', r: allRowIndex(), c: 0, top: 0 }; if (rows.length) applyFocus(); });
+    loadChannels().then(function () { focus = { zone: 'rows', r: 0, c: 0, top: 0 }; if (rows.length) applyFocus(); });
   }
 
   // ---------- top actions ----------
@@ -941,16 +950,16 @@
     if (a === 'country') openCountries();
     if (a === 'preview') {
       settings.preview = !settings.preview; save('tv.settings', settings);
-      $('preview-label').textContent = 'תצוגה מקדימה: ' + (settings.preview ? 'פועלת' : 'כבויה');
+      $('preview-label').textContent = settings.preview ? 'תצוגה מקדימה' : 'תצוגה מקדימה כבויה'; document.querySelector('[data-action=preview]').classList.toggle('off', !settings.preview);
       if (!settings.preview) { stopPlayback(); var ch = focusedChannel(); if (ch) setStageLogo(ch); }
     }
-    if (a === 'media') { switchMedia(); return; }
+    if (a === 'tv' || a === 'radio') { switchMedia(a); return; }
     if (a === 'guide') { openGuide(); return; }
     if (a === 'order') { setEditing(!editing); return; }
     if (a === 'reset') { resetOrder(); return; }
     if (a === 'refresh') { localStorage.removeItem((isRadio() ? 'tv.cache.radio.' : 'tv.cache.pl.') + settings.country); loadChannels(); toast('מרענן…'); }
   }
-  $('preview-label').textContent = 'תצוגה מקדימה: ' + (settings.preview ? 'פועלת' : 'כבויה');
+  $('preview-label').textContent = settings.preview ? 'תצוגה מקדימה' : 'תצוגה מקדימה כבויה'; document.querySelector('[data-action=preview]').classList.toggle('off', !settings.preview);
 
   // ---------- reorder mode ----------
   var editing = false, picked = null;    // picked = channel being moved
@@ -958,7 +967,7 @@
   function setEditing(on) {
     editing = on; picked = null;
     document.body.classList.toggle('editing', on);
-    $('order-label').textContent = on ? 'סיום סידור' : 'סידור ערוצים';
+    $('order-label').textContent = on ? 'סיום סידור' : 'סידור';
     if (on) {
       stopPlayback(); clearTimeout(previewT);
       focus = { zone: 'rows', r: allRowIndex(), c: 0, top: 0 };

@@ -234,7 +234,7 @@ html.tizen .blob,html.tizen .grain{display:none}
 html.tizen .bg{background:radial-gradient(ellipse at 10% 0%,#4a1026,transparent 55%),radial-gradient(ellipse at 95% 100%,#2a0c1f,transparent 55%)}
 html.tizen #rows-viewport{-webkit-mask-image:none}
 html.tizen #stage-logo,html.tizen #stage-mono{transition:none}
-html.tizen #stage.playing #stage-logo,html.tizen #stage.playing #stage-mono{display:none}
+html.tizen body:not(.radio) #stage.playing #stage-logo,html.tizen body:not(.radio) #stage.playing #stage-mono{display:none}
 
 /* older TV engines (e.g. Samsung 2020) have no flexbox gap: use margins there */
 html.tizen .track{gap:0}
@@ -362,9 +362,12 @@ html.touch .g-top h2{font-size:22px}
 
 /* radio: audio only — the station logo stays on the stage, with a live level meter */
 body.radio #video{display:none}
-body.radio #stage.playing #stage-logo{opacity:.95!important;display:block!important}
-body.radio #stage.playing #stage-mono{opacity:1!important;display:flex!important}
-.media-btn{background:linear-gradient(135deg,rgba(194,51,95,.35),rgba(232,176,122,.18))}
+body.radio #stage.playing #stage-logo{opacity:.95}
+body.radio #stage.playing #stage-mono{opacity:1}
+/* TV / radio switch: one pill, two halves, the current one filled */
+.top-btn.seg{opacity:.6}
+.top-btn.seg.on{opacity:1;background:var(--accent);color:#fff;box-shadow:0 6px 24px rgba(194,51,95,.45)}
+.top-btn.seg.focus{opacity:1}
 #eq{position:absolute;left:0;right:0;bottom:12%;margin:auto;width:150px;height:56px;display:none;align-items:flex-end;justify-content:space-between}
 body.radio #stage.playing #eq{display:flex}
 #eq i{display:block;width:20px;height:100%;border-radius:6px;background:linear-gradient(0deg,var(--accent),var(--accent2));transform-origin:bottom;animation:eq 1.1s ease-in-out infinite}
@@ -373,3 +376,7 @@ body.radio #stage.playing #eq{display:flex}
 html.touch #eq{width:90px;height:34px}
 html.touch #eq i{width:12px}
 body.radio #stage-logo{width:36%;height:42%;max-width:none;max-height:none}
+/* top bar stays on one line */
+.top-btn{white-space:nowrap}
+.top-btn.icon-only span+span{display:none}
+.top-btn.off{opacity:.55}
