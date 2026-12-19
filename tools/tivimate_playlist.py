@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Builds www/tivimate-il.m3u: the Israeli channel list (iptv-org) with each channel's tvg-id replaced by the id used in the
-free epgshare01 Israel guide, and that guide set as the list's EPG. A player such as TiviMate then shows the guide by
-itself: no server, no manual matching.  Runs on GitHub with every Pages deploy and once a day.
+Israeli guide for any IPTV player, built on GitHub with every Pages deploy and once a day:
+  www/il-epg.xml (+ .xml.gz)  the free epgshare01 Israel guide (XMLTV), with each channel renamed to its iptv-org tvg-id
+                              (Kan11.il@SD, Keshet12.il@SD, ...), so it matches the standard Israeli M3U by itself
+  www/tivimate-il.m3u         the iptv-org Israel list, with il-epg.xml set as its guide (x-tvg-url)
 
-usage: tivimate_playlist.py <out.m3u>
+usage: tivimate_playlist.py <out.m3u>   (the guide is written next to it)
 """
 import gzip, io, re, sys, urllib.request
 import xml.etree.ElementTree as ET
@@ -49,31 +50,52 @@ def norm(s):
 
 
 def main(out):
+    import os
     raw = get(EPG)
     xml = gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw
+    root = ET.fromstring(xml)
     by_norm = {}
-    for _, el in ET.iterparse(io.BytesIO(xml), events=('end',)):
-        if el.tag == 'channel':
-            cid = el.get('id')
-            for key in [cid] + [d.text or '' for d in el.findall('display-name')]:
-                by_norm.setdefault(norm(key), cid)
-        elif el.tag == 'programme':
-            break                                         # channels come first in XMLTV
+    for el in root.findall('channel'):
+        cid = el.get('id')
+        for key in [cid] + [d.text or '' for d in el.findall('display-name')]:
+            by_norm.setdefault(norm(key), cid)
     m3u = get(M3U).decode('utf-8', 'replace')
-    matched, missed = [], []
-
-    def swap(mo):
-        tid = mo.group(1); base = tid.split('.')[0]
+    ids = re.findall(r'tvg-id="([^"]*)"', m3u)
+    to_iptv, matched, missed = {}, [], []          # guide id -> [iptv-org ids]
+    for tid in dict.fromkeys(ids):
+        base = tid.split('.')[0]; cid = None
         for name in NAMES.get(base, []) + [base]:
             cid = by_norm.get(norm(name))
-            if cid:
-                matched.append('%s -> %s' % (tid, cid)); return 'tvg-id="%s"' % cid
-        missed.append(tid); return mo.group(0)
+            if cid: break
+        if cid:
+            lst = to_iptv.setdefault(cid, [])
+            for v in (tid, tid.split('@')[0]):          # "Kan11.il@SD" and the older "Kan11.il"
+                if v not in lst: lst.append(v)
+            matched.append('%s <- %s' % (tid, cid))
+        else: missed.append(tid)
 
-    m3u = re.sub(r'tvg-id="([^"]*)"', swap, m3u)
-    m3u = re.sub(r'^#EXTM3U[^\n]*', '#EXTM3U x-tvg-url="%s"' % EPG, m3u, count=1)
+    # the guide, renamed to the iptv-org ids and cut down to the channels in the list
+    tv = ET.Element('tv', {'generator-info-name': 'hila-tv il-epg (from epgshare01)'})
+    for el in root.findall('channel'):
+        for tid in to_iptv.get(el.get('id'), []):
+            c = ET.SubElement(tv, 'channel', {'id': tid})
+            for child in el: c.append(child)
+    n = 0
+    for p in root.findall('programme'):
+        for tid in to_iptv.get(p.get('channel'), []):
+            q = ET.SubElement(tv, 'programme', dict(p.attrib, channel=tid))
+            for child in p: q.append(child)
+            n += 1
+    d = os.path.dirname(out) or '.'
+    body = ET.tostring(tv, encoding='utf-8', xml_declaration=True)
+    open(os.path.join(d, 'il-epg.xml'), 'wb').write(body)
+    with gzip.open(os.path.join(d, 'il-epg.xml.gz'), 'wb') as g: g.write(body)
+
+    page = 'https://hilajamal.github.io/live-tv/il-epg.xml'
+    m3u = re.sub(r'^#EXTM3U[^\n]*', '#EXTM3U x-tvg-url="%s"' % page, m3u, count=1)
     open(out, 'w', encoding='utf-8').write(m3u)
-    print('guide channels: %d | matched %d, not in the guide %d' % (len(set(by_norm.values())), len(matched), len(missed)))
+    print('guide channels: %d | matched %d, not in the guide %d | programmes %d | il-epg.xml %d KB'
+          % (len(set(by_norm.values())), len(matched), len(missed), n, len(body) // 1024))
     print('matched:', ', '.join(matched))
     print('not in the guide:', ', '.join(missed))
 
