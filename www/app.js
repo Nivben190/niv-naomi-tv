@@ -1137,7 +1137,7 @@
       var vupd = function () {
         if (!current || !current.vod) { el.innerHTML = ''; clearInterval(tsTimer); return; }
         el.innerHTML = '<span class="ts-badge">▶ ' + fmtClock(video.currentTime) + (video.duration ? ' / ' + fmtClock(video.duration) : '') + '</span>' +
-          '<span class="ts-prog">' + esc(current.name) + '</span><span class="ts-keys">OK — תפריט &nbsp; ◀ ▶ 30 שנ׳ &nbsp; חזור — לרשימת הפרקים</span>';
+          '<span class="ts-prog">' + esc(current.name) + '</span><span class="ts-keys">OK — תפריט &nbsp; ▶ אחורה ◀ קדימה &nbsp; חזור — לרשימת הפרקים</span>';
       };
       vupd(); tsTimer = setInterval(vupd, 1000); return;
     }
@@ -1147,7 +1147,7 @@
       var b = behindLive(), p = chProgAt(current, wallNow());
       el.innerHTML = '<span class="ts-badge">⏪ לפני ' + fmtBehind(b) + '</span>' +
         (p ? '<span class="ts-prog">' + esc(p.t) + ' · ' + rng(p) + '</span>' : '') +
-        '<span class="ts-keys">OK — תפריט הרצה &nbsp; ◀ ▶ 30 שנ׳ &nbsp; ⏯ עצירה</span>';
+        '<span class="ts-keys">OK — תפריט הרצה &nbsp; ▶ אחורה ◀ קדימה &nbsp; ⏯ עצירה</span>';
     }
     upd(); tsTimer = setInterval(upd, 1000);
   }
@@ -1460,7 +1460,7 @@
       e.preventDefault();
       if (plOpen()) { plKey(k); return; }
       if (cuOpen() && cuKey(k)) return;
-      if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? -30 : 30); return; }
+      if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? 30 : -30); return; }   // RTL: ▶ back, ◀ forward
       if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
       else if (k === K.DOWN || k === K.CH_DOWN) zap(-1);
       else showOSD();
@@ -1969,17 +1969,20 @@
       var a = as[i], href = a.getAttribute('href').replace(KAN, ''), img = a.querySelector('img');
       var e = m[href]; if (!e) { e = m[href] = { href: href, t: '', d: '', img: '' }; out.push(e); }
       if (img && !e.img) { e.img = kanUrl(img.getAttribute('src') || img.getAttribute('data-src') || ''); e.t = cleanTitle(img.getAttribute('alt')); }
-      var h3 = a.querySelector('h3, h4, .title'); if (h3 && !e.d) e.d = h3.textContent.replace(/\s+/g, ' ').trim();
+      var h3 = a.querySelector('h3, h4, .title'), tx = (h3 || a).textContent.replace(/\s+/g, ' ').trim();
+      if (tx && !e.d) e.d = tx;
+      if (h3 && tx.length <= 40 && /\d|פסטיבל|אירוויזיון|אירווזיון|קדם/.test(tx) && !e.short) e.short = tx;           // a short card title ("פסטיבל הזמר והפזמון 78'") beats a photo caption
     }
     return out.filter(function (e) {
       if (!e.img) return false;
+      if (e.short) { e.t = e.short; delete e.short; }
       if (!e.t) e.t = e.d.slice(0, 60);
       if (!e.t) return false;
       return !filter || filter.test(e.t + ' ' + e.d);
     });
   }
   function loadVodCatalog() {
-    var c = load('tv.vod.cat', null);
+    var c = load('tv.vod.cat2', null);
     if (c && c.rows && Date.now() - c.at < 24 * 3600e3) return Promise.resolve(c.rows);
     return Promise.all([
       fetchText(KAN + '/lobby/archive_music/', 30000).then(function (h) { return lobbyItems(h); }).catch(function () { return []; }),
@@ -1993,7 +1996,7 @@
         for (var i = 0; i < VOD_ROWS.length; i++) if (VOD_ROWS[i][2].test(txt) || (VOD_ROWS[i][0] === 'fest' && /eurovision/.test(it.href))) { rowsOut[i].items.push(it); break; }
       });
       rowsOut = rowsOut.filter(function (r) { return r.items.length; });
-      if (rowsOut.length) save('tv.vod.cat', { at: Date.now(), rows: rowsOut });
+      if (rowsOut.length) save('tv.vod.cat2', { at: Date.now(), rows: rowsOut });
       return rowsOut;
     });
   }

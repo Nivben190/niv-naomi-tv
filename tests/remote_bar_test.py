@@ -48,7 +48,7 @@ async def main():
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(400)
     res['back closes bar, stays in player']=(not await vis()) and await pg.evaluate("document.body.classList.contains('player')")
     # ◀ pressed 4 times quickly = 2 minutes back, applied once
-    for _ in range(4): await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(150)
+    for _ in range(4): await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(150)   # ▶ = back (RTL)
     await pg.wait_for_timeout(3000)
     t=await bar(); res['4×◀ banner']=t; res['~42 min back']=41<=mins(t)<=43
     # OK, move to "live" with ◀, OK = live

@@ -41,7 +41,7 @@ async def main():
     res['rows']=rows; res['plays row first']=bool(rows) and 'הצגות' in rows[0]
     res['festival row']=any('אירוויזיון' in r for r in rows); res['shows row']=any('הופעות' in r for r in rows)
     res['non-music series left out']=not await pg.evaluate("()=>[...document.querySelectorAll('.vc .vt')].some(e=>e.textContent.includes('משהו אחר'))")
-    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat')||'{}')")
+    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat2')||'{}')")
     res['more-music row (4th)']=[r['title'] for r in cat.get('rows',[])][-1:]==['🎶 עוד מוזיקה מהארכיון']
     res['poster title cleaned']=any(i['t']=='בטברנה' for r in cat.get('rows',[]) for i in r['items'])
     await pg.screenshot(path='vod_rows.png')
@@ -58,8 +58,25 @@ async def main():
     t=await pg.evaluate("document.getElementById('tsbar').innerText"); res['progress banner']=t; res['shows duration']='2:00' in t
     # ▶ ×2 = +60 s
     t0=await pg.evaluate("document.getElementById('video').currentTime")
-    await pg.keyboard.press('ArrowLeft' if False else 'ArrowRight'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(2500)
-    t1=await pg.evaluate("document.getElementById('video').currentTime"); res['seek +60 s']=t1-t0>50
+    await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowLeft');   # ◀ = forward (RTL)
+    await pg.wait_for_timeout(2500)
+    t1=await pg.evaluate("document.getElementById('video').currentTime"); res['◀◀ = forward 60 s']=t1-t0>50
+    cur=lambda: pg.evaluate("document.getElementById('video').currentTime")
+    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(1800); t2=await cur(); res['▶ = back 30 s']=20<t1-t2<40
+    # the bar buttons: "30 שנ׳ אחורה" goes back, "30 שנ׳ קדימה" goes forward
+    async def bar_press(a):
+      await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+      for _ in range(6):
+        if await pg.evaluate("document.querySelector('#cubar .f')?.dataset.a")==a: break
+        await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(80)
+      for _ in range(6):
+        if await pg.evaluate("document.querySelector('#cubar .f')?.dataset.a")==a: break
+        await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(80)
+      lbl=await pg.evaluate("document.querySelector('#cubar .f small')?.textContent")
+      await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+      return lbl
+    t3=await cur(); l=await bar_press('back'); t4=await cur(); res['button "'+l+'" goes back']=('אחורה' in l) and 20<t3-t4<40
+    l=await bar_press('fwd'); t5=await cur(); res['button "'+l+'" goes forward']=('קדימה' in l) and 25<t5-t4<40
     # OK menu: "from the start"
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
     for _ in range(4):
