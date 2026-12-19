@@ -1696,12 +1696,17 @@
         group: special ? 'special' : (FTV_CAT[l.cat] || undefined) });
       known[slug] = 1;
     });
-    var nums = {}; all.forEach(function (c) { var y = yesNum(c); if (y) nums[y] = 1; });
+    var byNum = {}; all.forEach(function (c) { var y = yesNum(c); if (y && !byNum[y]) byNum[y] = c; });
+    var backups = 0;
     extra = extra.filter(function (c) {
       if (!keepIL(c)) return false;
-      var y = FTV_SAME[c.name.toLowerCase()]; return !(y && nums[y]);
+      var y = FTV_SAME[c.name.toLowerCase()], same = y && byNum[y];
+      if (!same) return true;
+      // the same channel is already in the list: keep FreeTV's stream as its backup (and for watching back), not as a second card
+      if (same.sources.indexOf(c.sources[0]) < 0) { same.sources.push(c.sources[0]); backups++; }
+      return false;
     });
-    if (!extra.length) return;
+    if (!extra.length) { if (backups && mode === 'browse') refreshCards(); return; }
     all = applyOrder(all.concat(extra));
     if (mode === 'browse') { buildRows(); rendered = {}; renderRows(); focus.r = Math.min(focus.r, rows.length - 1); applyFocus(); }
   }
