@@ -24,12 +24,15 @@ async def run(p, name, vp, landscape=False):
     await pg.locator('#stage').tap(); await pg.wait_for_timeout(300)
     await pg.locator('#tctrl [data-t=full]').tap(); await pg.wait_for_timeout(2000)
     await pg.screenshot(path=f'm_{name}_3.png')
-    # swipe up on stage = next channel
+    # swipe up on stage = next channel number
+    n0=int(await pg.evaluate("document.getElementById('osd-num').textContent"))
+    nums=sorted(await pg.evaluate("()=>[...document.querySelectorAll('.all-row .card .num, .row .card .num')].map(e=>+e.textContent)"))
     await pg.evaluate("""()=>{const s=document.getElementById('stage');const mk=(t,y)=>new TouchEvent(t,{bubbles:true,cancelable:true,touches:t=='touchend'?[]:[new Touch({identifier:1,target:s,clientX:200,clientY:y})],changedTouches:[new Touch({identifier:1,target:s,clientX:200,clientY:y})]});s.dispatchEvent(mk('touchstart',500));s.dispatchEvent(mk('touchend',300));}""")
     await pg.wait_for_timeout(1500)
     t=await pg.evaluate("()=>document.getElementById('osd-title').textContent")
     await pg.screenshot(path=f'm_{name}_4.png')
-    print(name,'after swipe OSD shows:',t,'| errors:',errs)
+    n1=int(await pg.evaluate("document.getElementById('osd-num').textContent"))
+    print(name,'after swipe OSD shows:',t,n0,'->',n1,'| next number:',n1>n0,'| errors:',errs)
     await b.close()
 async def main():
   async with async_playwright() as p:

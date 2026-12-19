@@ -844,8 +844,13 @@
     markedKey = k;
   }
 
+  // the player always zaps in channel-number order, like a TV remote (13 ▼ 12, 13 ▲ 14)
+  function byNum() {
+    return all.slice().sort(function (a, b) { return (a.num || 1e9) - (b.num || 1e9); });
+  }
   function enterPlayer(ch, list) {
     clearTimeout(previewT);
+    var nl = byNum(); if (nl.indexOf(ch) >= 0) list = nl;
     if (!current || current.key !== ch.key) play(ch, list, false);
     else { currentList = list; setMuted(false); }
     mode = 'player'; document.body.classList.add('player');
@@ -1046,8 +1051,9 @@
   var zapT, lastZap = 0, pending = null;
   function zap(dir) {
     cuHide();
-    var list = currentList || all; if (!list.length) return;
     var base = pending || current; if (!base) return;
+    var list = byNum(); if (list.indexOf(base) < 0) list = currentList || all;
+    if (!list.length) return;
     var i = list.indexOf(base);
     var next = list[(i + dir + list.length) % list.length];
     pending = next;

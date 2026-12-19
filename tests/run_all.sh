@@ -11,7 +11,7 @@ run(){ name="$1"; must="$2"; shift 2; out=$(timeout 300 "$@" 2>&1)
     echo "✗ $name"; echo "$out" | tail -8; fail=1; else echo "✓ $name"; fi; }
 if [ "$ENGINE" = chromium ]; then
 run "Samsung: play + switch channel"                     "zap: .* -> .* \| playing: True" python3 tizen.py
-run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: Keshet" python3 mobile.py
+run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: .* next number: True" python3 mobile.py
 run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 order.py
 build 1000
 run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| toast: האפליקציה עודכנה" python3 update2.py

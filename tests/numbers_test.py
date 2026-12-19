@@ -35,6 +35,13 @@ async def main():
     await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(1200); a=await osd(); print('down ->', a); ok &= a.startswith('55 ')
     await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(1200); a=await osd(); print('down ->', a); ok &= a.startswith('50 ')
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
+    # entered from the sports row (ONE, Sport 5): ▲▼ still go by channel number over all channels — 50 ▼ 14, then ▲▲▲ 99
+    await pg.evaluate("[...document.querySelectorAll('.row:not(.all-row) .card')].find(c=>c.querySelector('.name').textContent=='ONE').click()"); await pg.wait_for_timeout(400)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500); a=await osd(); print('from sports row ->', a); ok &= a.startswith('50 ')
+    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(1200); a=await osd(); print('50 down ->', a); ok &= a.startswith('14 ')
+    for _ in range(3): await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(1200)
+    a=await osd(); print('14 up×3 ->', a); ok &= a.startswith('99 ')
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
     # radio: neighbours pre-started, switch is instant (the warm stream is used, no new load)
     await pg.evaluate("document.querySelector('[data-action=radio]').click()"); await pg.wait_for_timeout(1500)
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3000)
