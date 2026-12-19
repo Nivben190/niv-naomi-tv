@@ -21,36 +21,14 @@
     x.send();
   }
   function boot(html) { document.open(); document.write(html); document.close(); }
-  function remote(url, ms, cb) {                       // a quick look online, never holding the start for long
-    var done = false, x = new XMLHttpRequest();
-    var t = setTimeout(function () { if (!done) { done = true; try { x.abort(); } catch (e) {} cb(null); } }, ms);
-    x.open('GET', url, true);
-    x.onload = function () { if (done) return; done = true; clearTimeout(t); cb(x.status === 200 ? x.responseText : null); };
-    x.onerror = function () { if (done) return; done = true; clearTimeout(t); cb(null); };
-    x.send();
-  }
-  var BASE = 'https://hilajamal.github.io/live-tv/';
   local('version.json', function (txt) {
     var bundled = 0; try { bundled = JSON.parse(txt).v; } catch (e) {}
     var saved = +ls('tv.code.v') || 0, html = ls('tv.code.html');
-    function start() {
-      if (html && saved > bundled && html.indexOf('<!--live-tv-app-->') > 0) { boot(html); return; }
-      local('bundle.html', function (b) { if (b) boot(b); });
-    }
-    if (location.href.indexOf(BASE) === 0) { start(); return; }       // the web version is always the newest already
-    // installed app: is there a newer version online? then start straight in it (one entry is enough to update)
-    remote(BASE + 'version.json?t=' + Date.now(), 1200, function (vt) {
-      var v = 0; try { v = JSON.parse(vt).v; } catch (e) {}
-      if (!(v > Math.max(bundled, saved))) { start(); return; }
-      remote(BASE + 'bundle.html?v=' + v, 8000, function (nb) {
-        if (nb && nb.indexOf('<!--live-tv-app-->') > 0) {
-          try { localStorage.setItem('tv.code.html', nb); localStorage.setItem('tv.code.v', String(v)); } catch (e) {}
-          boot(nb); return;
-        }
-        start();
-      });
-    });
+    // start at once with what is here; the app itself checks online right after it opens and switches if newer
+    if (html && saved > bundled && html.indexOf('<!--live-tv-app-->') > 0) { boot(html); return; }
+    local('bundle.html', function (b) { if (b) boot(b); });
   });
+
 })();
 </script>
 </body>

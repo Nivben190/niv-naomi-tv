@@ -30,7 +30,9 @@ async def main():
     # starting the app when a new version is already online: it opens straight in the new version (one entry is enough)
     ctx2=await b.new_context(viewport={'width':1600,'height':900}); pg2=await ctx2.new_page(); await pg2.route('**/*',route)
     t0=asyncio.get_event_loop().time()
-    await pg2.goto('http://127.0.0.1:8099/app/index.html'); await pg2.wait_for_timeout(2500)
+    await pg2.goto('http://127.0.0.1:8099/app/index.html'); await pg2.wait_for_selector('.card',timeout=15000)
+    print('opens at once in: %s %.1fs' % (await pg2.evaluate('window.APP_V'), asyncio.get_event_loop().time()-t0))
+    await pg2.wait_for_timeout(3000)
     print('fresh start with an update online:', await pg2.title(), await pg2.evaluate('window.APP_V'))
     # and offline (no answer from GitHub): starts as usual, quickly
     pub['v']=0
