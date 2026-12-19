@@ -1,0 +1,48 @@
+# yes channel numbers, number entry, remote direction (up = higher number), instant radio switching
+import asyncio, json, sys
+from playwright.async_api import async_playwright
+from common import launch, APP_DIR, ENGINE
+exec(open('radio_test.py').read().split('TIZEN =')[0].split('from playwright.async_api import async_playwright')[1])
+S='http://127.0.0.1:8099/redir/ch%d/master.m3u8'
+il='#EXTM3U\n'+''.join(f'#EXTINF:-1 tvg-id="{k}@SD" group-title="{g}",{n}\n{S%(1+i%3)}\n' for i,(k,g,n) in enumerate([
+ ('Keshet12.il','General','Keshet 12'),('5Sport.il','Sports','Sport 5'),('Kan11.il','General','Kan 11'),('Channel13.il','General','Channel 13'),
+ ('Now14.il','General','Now 14'),('One.il','Sports','ONE'),('Some.il','Entertainment','Some Channel'),('KnessetChannel.il','News','Knesset')]))
+async def main():
+  async with async_playwright() as p:
+    b=await launch(p); ctx=await b.new_context(viewport={'width':1920,'height':1080}); pg=await ctx.new_page()
+    errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    async def route(r):
+      u=r.request.url
+      if 'radio-browser.info' in u: await r.fulfill(body=json.dumps(data),headers={'access-control-allow-origin':'*'})
+      elif 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=il,headers={'access-control-allow-origin':'*'})
+      elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
+      elif '127.0.0.1' in u: await r.continue_()
+      else: await r.abort()
+    await pg.route('**/*',route)
+    await pg.goto('http://127.0.0.1:8099/app/index.html'); await pg.wait_for_timeout(1800)
+    ok=True
+    # the full list is the last row; open reorder mode to render it, read numbers, close
+    await pg.evaluate("document.querySelector('[data-action=order]').click()"); await pg.wait_for_timeout(500)
+    nums=await pg.evaluate("()=>[...document.querySelectorAll('.all-row .card')].map(c=>c.querySelector('.num').textContent+' '+c.querySelector('.name').textContent)")
+    await pg.evaluate("document.querySelector('[data-action=order]').click()"); await pg.wait_for_timeout(300)
+    print('numbers:', nums)
+    want=['11 כאן 11','12 קשת 12','13 רשת 13','14 עכשיו 14','50 ONE','55 ספורט 5','99 ערוץ הכנסת','100 Some Channel']
+    ok &= nums==want
+    async def osd(): return await pg.evaluate("document.getElementById('osd-num').textContent+' '+document.getElementById('osd-title').textContent")
+    for d in '55': await pg.keyboard.press(d)
+    await pg.wait_for_timeout(2600); a=await osd(); print('typed 55 ->', a); ok &= a=='55 ספורט 5'
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(1200); a=await osd(); print('up ->', a); ok &= a.startswith('99 ')
+    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(1200); a=await osd(); print('down ->', a); ok &= a.startswith('55 ')
+    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(1200); a=await osd(); print('down ->', a); ok &= a.startswith('50 ')
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
+    # radio: neighbours pre-started, switch is instant (the warm stream is used, no new load)
+    await pg.evaluate("document.querySelector('[data-action=radio]').click()"); await pg.wait_for_timeout(1500)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3000)
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(250)
+    r=await pg.evaluate("({playing: document.getElementById('stage').classList.contains('playing'), videoIdle: !document.getElementById('video').getAttribute('src'), title: document.getElementById('osd-title').textContent})")
+    print('radio switch after 250ms:', r)
+    if ENGINE=='chromium': ok &= r['playing'] and r['videoIdle']
+    print('errors:', errs); ok &= not errs
+    print('NUMBERS', 'PASS' if ok else 'FAIL')
+    await b.close()
+asyncio.run(main())

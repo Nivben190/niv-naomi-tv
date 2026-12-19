@@ -260,6 +260,8 @@
       return (a.rank - b.rank) || (b.pop - a.pop) || a.name.localeCompare(b.name);
     });
     return list.slice().sort(function (a, b) {
+      var ya = yesNum(a), yb = yesNum(b);
+      if (ya || yb) return (ya || 1e6) - (yb || 1e6);
       var ga = GROUPS.indexOf(groupOf(a)), gb = GROUPS.indexOf(groupOf(b));
       if (ga !== gb) return ga - gb;
       var ta = top.indexOf(a.key), tb = top.indexOf(b.key);
@@ -267,6 +269,25 @@
       var fa = family(a), fb = family(b);
       return fa === fb ? (a.orig || a.name).localeCompare(b.orig || b.name, 'en', { numeric: true }) : fa.localeCompare(fb, 'en');
     });
+  }
+  // channel numbers as on yes (Israel), so 11 is Kan 11, 55 is Sport 5 …; channels yes doesn't carry get 100 and up
+  var YES_NUM = { 'Channel9.il': 9, 'EconomyChannel.il': 10, 'Kan11.il': 11, 'Keshet12.il': 12, 'Channel13.il': 13, 'Now14.il': 14,
+    'i24NEWSHebrew.il': 15, 'Channel24.il': 24, 'HalaTV.il': 30, 'Makan33.il': 33, 'VivaTelenovelas.il': 35, 'VivaIstanbul.il': 36,
+    'One2.il': 49, 'One.il': 50, 'Sport1.il': 51, 'Sport2.il': 52, '5Sport.il': 55, '5Plus.il': 56, '5Gold.il': 57, '5Live.il': 58,
+    '5Stars.il': 59, '5Sport4K.il': 60, 'OneEdge.il': 70, 'OneDoco.il': 71, 'YaldutiSongs.il': 79, 'KanEducational.il': 80,
+    'ArutzHaKochavim.il': 86, 'ArutzHaYeladim.il': 87, 'Yalduti.il': 96, 'Hidabroot.il': 97, 'KnessetChannel.il': 99, 'MusicIL.il': 200 };
+  var YES_BY_NAME = [[/^yoyo/i, 78], [/^baby\b/i, 81], [/junior|ג'?וניור/i, 93], [/reality channel|ערוץ הריאליטי/i, 27]];
+  function yesNum(c) {
+    if (isRadio() || settings.country !== 'IL') return 0;
+    if (YES_NUM[c.key]) return YES_NUM[c.key];
+    for (var i = 0; i < YES_BY_NAME.length; i++) if (YES_BY_NAME[i][0].test(c.orig || c.name)) return YES_BY_NAME[i][1];
+    return 0;
+  }
+  function assignNumbers(list) {
+    var used = {}, n = 100;
+    list.forEach(function (c) { c.num = yesNum(c); if (c.num) used[c.num] = 1; });
+    if (!isRadio() && settings.country === 'IL') list.forEach(function (c) { if (!c.num) { while (used[n]) n++; c.num = n++; } });
+    else list.forEach(function (c, i) { c.num = i + 1; });
   }
   function applyOrder(list) {
     var ordered = defaultOrder(list, settings.country);
@@ -277,7 +298,7 @@
       var fresh = ordered.filter(function (c) { return !(c.key in pos); });
       ordered = known.concat(fresh);
     }
-    ordered.forEach(function (c, i) { c.num = i + 1; });
+    assignNumbers(ordered);
     return ordered;
   }
   function orderKey() { return 'tv.order.' + (isRadio() ? 'radio.' : '') + settings.country; }
@@ -667,19 +688,50 @@
   function killHls() { if (hls) { try { hls.destroy(); } catch (e) {} hls = null; } }
   function stopPlayback() {
     clearTimeout(stallT);
-    killHls();
+    killHls(); stopActiveAudio();
+    Object.keys(radioWarm).forEach(function (k) { dropAudio(radioWarm[k].a); delete radioWarm[k]; });
     video.removeAttribute('src'); try { video.load(); } catch (e) {}
     video.classList.remove('on', 'switching'); stage.classList.remove('playing');
     current = null;
   }
   function status(msg) { var s = $('stage-status'); s.textContent = msg || ''; s.classList.toggle('show', !!msg); }
 
+  var radioWarm = {}, activeAudio = null;
+  var canWarmAudio = !isTizen && !isIOS;
+  function setMuted(m) { video.muted = m; if (activeAudio) activeAudio.muted = m; }
+  function dropAudio(a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} }
+  function stopActiveAudio() { if (activeAudio) { dropAudio(activeAudio); activeAudio = null; } }
+  function warmRadioNeighbours() {
+    if (!canWarmAudio || !current || !current.radio) return;
+    var list = currentList || all, i = list.indexOf(current); if (i < 0) return;
+    var keep = {};
+    [1, -1].forEach(function (d) {
+      var ch = list[(i + d + list.length) % list.length]; if (!ch || ch === current) return;
+      keep[ch.key] = 1;
+      if (radioWarm[ch.key]) return;
+      // the link that worked before first, then the station's other direct links; a broken one moves on to the next
+      var cands = sourcesFor(ch).filter(function (x) { return !isM3U8(x); });
+      if (goodSrc[ch.key] && cands.indexOf(goodSrc[ch.key]) > 0) cands = [goodSrc[ch.key]].concat(cands.filter(function (x) { return x !== goodSrc[ch.key]; }));
+      if (!cands.length) return;
+      var a = new Audio(), w = { a: a, u: '', k: 0 };
+      a.preload = 'auto'; a.muted = true;
+      function next() {
+        if (w.k >= cands.length) { dropAudio(a); if (radioWarm[ch.key] === w) delete radioWarm[ch.key]; return; }
+        w.u = cands[w.k++]; a.src = w.u;
+        var pr = a.play(); if (pr && pr.catch) pr.catch(function () {});
+      }
+      a.addEventListener('error', function () { if (radioWarm[ch.key] === w) next(); });
+      radioWarm[ch.key] = w; next();
+    });
+    Object.keys(radioWarm).forEach(function (k) { if (!keep[k]) { dropAudio(radioWarm[k].a); delete radioWarm[k]; } });
+  }
   function play(ch, list, preview) {
+    stopActiveAudio();
     clearTimeout(stallT);
     var hadFrame = video.classList.contains('on');
     current = ch; currentList = list || all;
     order = sourcesFor(ch); srcPos = 0;
-    video.muted = !!preview;
+    setMuted(!!preview);
     // Samsung drops the picture when the stream changes: show the new channel's logo at once instead of a black screen
     if (hadFrame && !isTizen && !ch.radio) { video.classList.add('switching'); }   // keep last frame, dimmed
     else setStageLogo(ch);
@@ -690,6 +742,19 @@
     var ch = current; if (!ch) return;
     var orig = order[srcPos], fin = finalUrl(orig);
     var url = fin || orig; usedResolved = !!fin;
+    var ww = radioWarm[ch.key], w = ww && ww.a;
+    if (ch.radio && w && !w.paused && w.readyState >= 2) {     // already playing silently: just turn it up
+      delete radioWarm[ch.key];
+      if (goodSrc[ch.key] !== ww.u) { goodSrc[ch.key] = ww.u; save('tv.goodSrc', goodSrc); }
+      var wi = order.indexOf(ww.u); if (wi >= 0) srcPos = wi;
+      try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
+      killHls();
+      activeAudio = w; w.muted = video.muted;
+      clearTimeout(stallT);
+      w.onerror = function () { if (activeAudio === w) { stopActiveAudio(); failSource(); } };
+      onStarted();
+      return;
+    }
     clearTimeout(stallT);
     stallT = setTimeout(failSource, STALL_TIMEOUT);
     if (isM3U8(orig) && hlsOK) {
@@ -724,7 +789,7 @@
     var p = video.play();
     if (p && p.catch) p.catch(function (err) {
       if (err && err.name === 'NotAllowedError' && !video.muted) {
-        video.muted = true; video.play().catch(function () {});
+        setMuted(true); video.play().catch(function () {});
         toast('הקישו על המסך להפעלת קול');
       }
     });
@@ -744,7 +809,8 @@
     if (mode === 'player') toast('הערוץ "' + current.name + '" לא זמין כרגע');
     refreshCards();
   }
-  video.addEventListener('playing', function () {
+  video.addEventListener('playing', onStarted);
+  function onStarted() {
     clearTimeout(stallT); status('');
     video.classList.remove('switching');
     video.classList.add('on'); stage.classList.add('playing');
@@ -754,10 +820,11 @@
     if (mode === 'player') { warmAround(currentList, current, true); keepWarm(); }
     applyQuality();
     updateRes();
-  });
+    warmRadioNeighbours();
+  }
   // show the real resolution being played
   function updateRes() {
-    var h = video.videoHeight, el = $('osd-res');
+    var h = current && current.radio ? 0 : video.videoHeight, el = $('osd-res');
     if (el) el.textContent = h ? (h >= 2000 ? '4K' : h + 'p') : '';
   }
   video.addEventListener('resize', updateRes);
@@ -771,7 +838,7 @@
   function enterPlayer(ch, list) {
     clearTimeout(previewT);
     if (!current || current.key !== ch.key) play(ch, list, false);
-    else { currentList = list; video.muted = false; }
+    else { currentList = list; setMuted(false); }
     mode = 'player'; document.body.classList.add('player');
     warmAround(list, ch, true); keepWarm();
     if (isTouch) enterFullscreen();
@@ -782,7 +849,7 @@
   function exitPlayer() {
     mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
     clearInterval(deepT);
-    if (!isTouch) video.muted = true;
+    if (!isTouch) setMuted(true);
     leaveFullscreen();
     var hadRecent = rows.some(function (r) { return r.title === recentTitle(); });
     var key = focusedChannel() && focusedChannel().key, title = rows[focus.r] && rows[focus.r].title;
@@ -837,10 +904,11 @@
     clearTimeout(numT);
     numT = setTimeout(function () {
       n.classList.remove('show');
-      var ch = all[parseInt(numBuf, 10) - 1]; numBuf = '';
+      var want = parseInt(numBuf, 10), ch = null; numBuf = '';
+      for (var i = 0; i < all.length; i++) if (all[i].num === want) { ch = all[i]; break; }
       if (!ch) { toast('אין ערוץ במספר הזה'); return; }
       if (mode === 'player') { play(ch, all, false); showOSD(); }
-      else { focus = { zone: 'rows', r: rows.findIndex(function (r) { return r.items === all; }), c: ch.num - 1, top: 0 }; applyFocus(); enterPlayer(ch, all); }
+      else { focus = { zone: 'rows', r: rows.findIndex(function (r) { return r.items === all; }), c: all.indexOf(ch), top: 0 }; applyFocus(); enterPlayer(ch, all); }
     }, 1400);
   }
 
@@ -1007,7 +1075,7 @@
     var from = all.indexOf(ch); if (from < 0) return;
     idx = Math.max(0, Math.min(all.length - 1, idx));
     all.splice(from, 1); all.splice(idx, 0, ch);
-    all.forEach(function (c, i) { c.num = i + 1; });
+    assignNumbers(all);
     saveOrder();
     var r = allRowIndex();
     buildRows(); focus = { zone: 'rows', r: allRowIndex(), c: idx, top: 0 };
@@ -1093,8 +1161,8 @@
     }
     if (mode === 'player') {
       e.preventDefault();
-      if (k === K.UP || k === K.CH_UP) zap(-1);
-      else if (k === K.DOWN || k === K.CH_DOWN) zap(1);
+      if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
+      else if (k === K.DOWN || k === K.CH_DOWN) zap(-1);
       else showOSD();
       return;
     }
@@ -1185,7 +1253,7 @@
     focus = { zone: 'rows', r: hit.r, c: hit.c, top: 0 };
     applyFocus();
     if (isTouch) {                       // phone/tablet: play in the top player, with sound
-      video.muted = false;
+      setMuted(false);
       if (!current || current.key !== hit.ch.key) play(hit.ch, rows[hit.r].items, false);
       else { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
       recent = [hit.ch.key].concat(recent.filter(function (k) { return k !== hit.ch.key; })).slice(0, 20);
@@ -1223,7 +1291,7 @@
   });
   stage.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('[data-t]');
-    if (video.muted && isTouch && mode === 'player' || (video.muted && isTouch && current && !btn)) { video.muted = false; }
+    if (video.muted && isTouch && mode === 'player' || (video.muted && isTouch && current && !btn)) { setMuted(false); }
     if (btn) {
       e.stopPropagation();
       var t = btn.getAttribute('data-t');
@@ -1235,7 +1303,7 @@
       showCtrl(); return;
     }
     if (mode === 'player') { showOSD(); showCtrl(); }
-    else if (isTouch) { if (current) showCtrl(); else { var f = focusedChannel(); if (f) { video.muted = false; play(f, rows[focus.r].items, false); } } }
+    else if (isTouch) { if (current) showCtrl(); else { var f = focusedChannel(); if (f) { setMuted(false); play(f, rows[focus.r].items, false); } } }
     else { var g = current || focusedChannel(); if (g) enterPlayer(g, currentList || rows[focus.r].items); }
   });
   var ctrlT;

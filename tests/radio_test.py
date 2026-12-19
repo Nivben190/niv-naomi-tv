@@ -62,7 +62,7 @@ async def main():
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2500)
     print('player:', await pg.evaluate("document.body.classList.contains('player')"), '| playing:', await pg.evaluate("document.getElementById('stage').classList.contains('playing')"), '| paused:', await pg.evaluate("document.getElementById('video').paused"), '| src:', await pg.evaluate("document.getElementById('video').currentSrc"))
-    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(2500)
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(2500)
     print('after zap:', await pg.evaluate("document.getElementById('osd-title').textContent"), '| playing:', await pg.evaluate("document.getElementById('stage').classList.contains('playing')"))
     await pg.screenshot(path='radio_player.png')
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)

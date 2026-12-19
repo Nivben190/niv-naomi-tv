@@ -19,7 +19,7 @@ async def main():
     await pg.screenshot(path='tizen_browse.png')
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2500)
     t1=await pg.evaluate("()=>document.getElementById('osd-title').textContent")
-    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(2500)
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(2500)
     t2=await pg.evaluate("()=>document.getElementById('osd-title').textContent")
     playing=await pg.evaluate("()=>{const v=document.getElementById('video');return !v.paused && v.readyState>2}")
     print('zap:',t1,'->',t2,'| playing:',playing,'| tizen class:',await pg.evaluate("()=>document.documentElement.className"),'| errors:',errs)
