@@ -33,7 +33,9 @@
   var isTouch = !isTizen && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isTouch) document.documentElement.classList.add('touch');
+  var isWebOS = /Web0S|webOS|NetCast/i.test(navigator.userAgent) || typeof window.webOS !== 'undefined';
   if (isTizen) document.documentElement.classList.add('tizen');
+  if (isWebOS) document.documentElement.classList.add('webos');
   var K = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK_TIZEN: 10009, BACK_ESC: 27, BACKSPACE: 8,
             CH_UP: 427, CH_DOWN: 428, YELLOW: 405, GREEN: 404, RED: 403, BLUE: 406, REW: 412, FF: 417, PLAY_PAUSE: 10252, PLAY: 415, PAUSE: 19, INFO: 457, F: 70 };
   if (isTizen) {
@@ -1334,6 +1336,7 @@
     if (focus.zone === 'top') { focus.zone = 'rows'; applyFocus(); return true; }
     if (focus.r > 0 || focus.c > 0) { focus.r = 0; focus.c = 0; applyFocus(); return true; }
     if (isTizen) { try { tizen.application.getCurrentApplication().exit(); } catch (e) {} return true; }
+    if (isWebOS) { try { if (window.webOS && webOS.platformBack) webOS.platformBack(); else window.close(); } catch (e) {} return true; }
     return false; // let the platform close the app
   };
 
@@ -1362,6 +1365,9 @@
   document.addEventListener('keydown', handleKey);
   function handleKey(e) {
     var k = e.keyCode;
+    if (k === 461) k = K.BACK_ESC;                                   // LG webOS back key
+    if (isWebOS && k === 33) k = K.CH_UP;                            // LG remote CH+ / CH- arrive as PageUp / PageDown
+    if (isWebOS && k === 34) k = K.CH_DOWN;
     if (k === K.ENTER) {
       e.preventDefault();
       if (e.repeat || okDownAt) return;

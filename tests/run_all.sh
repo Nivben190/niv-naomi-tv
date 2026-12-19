@@ -11,6 +11,7 @@ run(){ name="$1"; must="$2"; shift 2; out=$(timeout 300 "$@" 2>&1)
     echo "✗ $name"; echo "$out" | tail -8; fail=1; else echo "✓ $name"; fi; }
 if [ "$ENGINE" = chromium ]; then
 run "Samsung: play + switch channel"                     "zap: .* -> .* \| playing: True" python3 tizen.py
+run "LG webOS: remote keys (CH+/CH-, back), play"           "WEBOS PASS" python3 webos_test.py
 run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: .* next number: True" python3 mobile.py
 run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 order.py
 build 1000
