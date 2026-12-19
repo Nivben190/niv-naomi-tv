@@ -475,7 +475,7 @@ html.touch #tsbar .ts-keys{display:none}
 html:not(.touch) body.player #rows-viewport,html:not(.touch) body.player .hero-info{visibility:hidden}
 
 /* remote control bar for catch-up (remotes without colour keys) */
-#cubar{display:none;position:absolute;left:50%;bottom:300px;transform:translateX(-50%);gap:18px;z-index:7;background:rgba(20,6,12,.82);padding:16px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.15)}
+#cubar{direction:ltr;display:none;position:absolute;left:50%;bottom:300px;transform:translateX(-50%);gap:18px;z-index:7;background:rgba(20,6,12,.82);padding:16px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.15)}
 #cubar.show{display:flex}
 #cubar button{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:120px;padding:12px 10px;border-radius:16px;background:rgba(255,255,255,.08);color:#fff;font-size:40px;border:3px solid transparent;font-family:inherit}
 #cubar button small{font-size:20px;opacity:.9}
@@ -551,3 +551,4 @@ html.touch #ve-title{font-size:20px}
 html.touch #ve-desc{font-size:14px}
 html.touch #ve-list{overflow:visible}
 html.touch .ve-it{font-size:15px;padding:10px;white-space:normal}
+#cubar button small{direction:rtl;unicode-bidi:isolate}

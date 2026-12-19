@@ -48,19 +48,19 @@ async def main():
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(400)
     res['back closes bar, stays in player']=(not await vis()) and await pg.evaluate("document.body.classList.contains('player')")
     # ◀ pressed 4 times quickly = 2 minutes back, applied once
-    for _ in range(4): await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(150)   # ▶ = back (RTL)
+    for _ in range(4): await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(150)   # ◀ = back
     await pg.wait_for_timeout(3000)
     t=await bar(); res['4×◀ banner']=t; res['~42 min back']=41<=mins(t)<=43
     # OK, move to "live" with ◀, OK = live
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
-    for _ in range(4): await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(120)
+    for _ in range(4): await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(120)
     res['focus moved to live']=(await foc())=='live'
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3000)
     res['live again']=(await bar())=='' and await playing()
     # programme list inside the channel: OK → ▶ (to "all programmes") → OK, browse ▲▼, OK on a past one plays it from its start
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)   # close the bar left open after "live"
     plf=lambda: pg.evaluate("document.querySelector('#plist .pl-it.f .pl-n')?.textContent")
-    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(200)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(200)
     res['focus on list']=(await foc())=='list'
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
     res['list open']=await pg.evaluate("document.getElementById('plist').classList.contains('show')")
@@ -79,7 +79,7 @@ async def main():
     res['list closed']=not await pg.evaluate("document.getElementById('plist').classList.contains('show')")
     # back closes the list without leaving the player
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
-    for _ in range(2): await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(120)
+    for _ in range(2): await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(120)
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
     res['list marks the programme being watched']=await pg.evaluate("!!document.querySelector('#plist .pl-it.watch')")
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)

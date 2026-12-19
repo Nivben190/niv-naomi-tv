@@ -42,7 +42,7 @@ async def main():
     t0=await pg.evaluate("document.getElementById('video').currentTime"); await pg.wait_for_timeout(2000)
     res['time moves']=(await pg.evaluate("document.getElementById('video').currentTime"))>t0+1
     # ◀ 30 s back twice = one more minute
-    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(600); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(2500)   # ▶ = back (RTL)
+    await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(600); await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(2500)   # ◀ = back
     t=await bar(); res['rewind 2×30 s']=t; res['rewind ~41 min back']=40<=mins(t)<=42
     # blue: back to live
     await pg.keyboard.press('l'); await pg.wait_for_timeout(3000)

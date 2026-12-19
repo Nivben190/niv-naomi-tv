@@ -1053,7 +1053,7 @@
   }
   function cuKey(k) {
     cuArm();
-    var step = k === K.LEFT ? 1 : k === K.RIGHT ? -1 : 0;                           // RTL: left = next
+    var step = k === K.RIGHT ? 1 : k === K.LEFT ? -1 : 0;                           // the bar runs left to right, like a player
     if (!step) { cuHide(); return false; }
     for (var j = cuFocus + step; j >= 0 && j < CU_ACTS.length; j += step) if (cuAvail(CU_ACTS[j])) { cuFocus = j; break; }
     cuPaint(); return true;
@@ -1137,7 +1137,7 @@
       var vupd = function () {
         if (!current || !current.vod) { el.innerHTML = ''; clearInterval(tsTimer); return; }
         el.innerHTML = '<span class="ts-badge">▶ ' + fmtClock(video.currentTime) + (video.duration ? ' / ' + fmtClock(video.duration) : '') + '</span>' +
-          '<span class="ts-prog">' + esc(current.name) + '</span><span class="ts-keys">OK — תפריט &nbsp; ▶ אחורה ◀ קדימה &nbsp; חזור — לרשימת הפרקים</span>';
+          '<span class="ts-prog">' + esc(current.name) + '</span><span class="ts-keys">OK — תפריט &nbsp; ◀ אחורה ▶ קדימה &nbsp; חזור — לרשימת הפרקים</span>';
       };
       vupd(); tsTimer = setInterval(vupd, 1000); return;
     }
@@ -1147,7 +1147,7 @@
       var b = behindLive(), p = chProgAt(current, wallNow());
       el.innerHTML = '<span class="ts-badge">⏪ לפני ' + fmtBehind(b) + '</span>' +
         (p ? '<span class="ts-prog">' + esc(p.t) + ' · ' + rng(p) + '</span>' : '') +
-        '<span class="ts-keys">OK — תפריט הרצה &nbsp; ▶ אחורה ◀ קדימה &nbsp; ⏯ עצירה</span>';
+        '<span class="ts-keys">OK — תפריט הרצה &nbsp; ◀ אחורה ▶ קדימה &nbsp; ⏯ עצירה</span>';
     }
     upd(); tsTimer = setInterval(upd, 1000);
   }
@@ -1460,7 +1460,7 @@
       e.preventDefault();
       if (plOpen()) { plKey(k); return; }
       if (cuOpen() && cuKey(k)) return;
-      if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? 30 : -30); return; }   // RTL: ▶ back, ◀ forward
+      if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? -30 : 30); return; }   // ◀ back, ▶ forward (like any player)
       if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
       else if (k === K.DOWN || k === K.CH_DOWN) zap(-1);
       else showOSD();

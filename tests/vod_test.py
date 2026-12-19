@@ -58,11 +58,11 @@ async def main():
     t=await pg.evaluate("document.getElementById('tsbar').innerText"); res['progress banner']=t; res['shows duration']='2:00' in t
     # ▶ ×2 = +60 s
     t0=await pg.evaluate("document.getElementById('video').currentTime")
-    await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowLeft');   # ◀ = forward (RTL)
+    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowRight');   # ▶ = forward
     await pg.wait_for_timeout(2500)
-    t1=await pg.evaluate("document.getElementById('video').currentTime"); res['◀◀ = forward 60 s']=t1-t0>50
+    t1=await pg.evaluate("document.getElementById('video').currentTime"); res['▶▶ = forward 60 s']=t1-t0>50
     cur=lambda: pg.evaluate("document.getElementById('video').currentTime")
-    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(1800); t2=await cur(); res['▶ = back 30 s']=20<t1-t2<40
+    await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(1800); t2=await cur(); res['◀ = back 30 s']=20<t1-t2<40
     # the bar buttons: "30 שנ׳ אחורה" goes back, "30 שנ׳ קדימה" goes forward
     async def bar_press(a):
       await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
@@ -81,7 +81,7 @@ async def main():
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
     for _ in range(4):
       if await pg.evaluate("document.querySelector('#cubar .f')?.dataset.a")=='start': break
-      await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(100)
+      await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(100)
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
     res['from start']=(await pg.evaluate("document.getElementById('video').currentTime"))<5
     res['no live button']=await pg.evaluate("getComputedStyle(document.querySelector('#cubar [data-a=live]')).display=='none'")
