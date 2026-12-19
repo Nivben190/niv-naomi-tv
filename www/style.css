@@ -200,7 +200,7 @@ html.touch .empty{padding:20px 16px;font-size:18px}
   html.touch #hero-title{font-size:34px}
   html.touch .card{flex-basis:170px;height:100px}
 }
-@media (max-width:420px){ html.touch .brand{font-size:0} html.touch .brand-dot{width:12px;height:12px} }
+
 
 /* full-screen player on touch devices */
 html.touch body.player #hero #stage{position:fixed;top:0;right:0;bottom:0;left:0;width:auto;height:auto;aspect-ratio:auto;margin:0;z-index:50;background:#000}
@@ -382,3 +382,70 @@ body.radio #stage-logo{width:36%;height:42%;max-width:none;max-height:none}
 .top-btn.off{opacity:.55}
 kbd.g{color:#2ecc71;border-color:#2ecc71}
 html.touch .k-green{display:none}
+
+/* phones: top bar in two lines — name and clock above, the buttons on their own full-width line below,
+   so nothing can cover a button (on iPhone the clock was sitting on top of "radio") */
+html.touch #topbar{flex-wrap:wrap;row-gap:8px}
+html.touch .brand{order:1;font-size:18px}
+html.touch #clock{order:2;margin-right:auto}
+html.touch .top-actions{order:3;flex:1 1 100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+html.touch .top-actions>*{flex:none}
+/* programme names never get cut to one line: they wrap (up to 2 lines on cards / 3 elsewhere) */
+.e-now,.e-next{flex-wrap:wrap}
+.e-now .e-t,.e-next .e-t{white-space:normal;max-width:none;flex:1 1 60%;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.25}
+.card .c-prog{white-space:normal}
+.card .c-prog span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.2}
+.g-dtitle{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+html.touch .top-actions{flex-wrap:wrap;overflow:visible;row-gap:8px}
+
+/* ===== phones & tablets: the whole page scrolls as one; on phones the player stays pinned at the top ===== */
+html.touch,html.touch body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
+html.touch #app{position:relative;top:auto;right:auto;bottom:auto;left:auto;min-height:100vh}
+html.touch #rows-viewport{flex:none;overflow:visible;min-height:0}
+html.touch .hints{display:none}
+@media not all and (min-width:760px) and (orientation:landscape){
+  html.touch #hero{display:contents}
+  html.touch #topbar{order:0}
+  html.touch #hero #stage{order:1;position:-webkit-sticky;position:sticky;top:0;z-index:6}
+  html.touch .hero-info{order:2}
+  html.touch #rows-viewport{order:3}
+}
+
+/* ===== radio: smaller logo up top, and what is on air written out in full underneath ===== */
+#rnow{display:none;position:absolute;left:6%;right:6%;bottom:9%;text-align:center;z-index:2}
+body.radio #rnow{display:block}
+body.radio #stage-logo{top:8%;bottom:auto;width:30%;height:34%;margin:0 auto}
+body.radio #stage-mono{align-items:flex-start;padding-top:9%;font-size:84px!important}
+body.radio #eq{bottom:auto;top:46%;width:96px;height:30px}
+body.radio #eq i{width:13px}
+#rnow .rn-t{font-size:34px;font-weight:800;line-height:1.2;color:#fff}
+#rnow .rn-time{font-size:20px;color:var(--dim);margin-top:6px}
+#rnow .rn-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.15);margin:10px auto 0;max-width:60%;overflow:hidden}
+#rnow .rn-bar i{display:block;height:100%;background:var(--accent)}
+#rnow .rn-d{font-size:19px;color:rgba(255,255,255,.75);margin-top:8px;line-height:1.35}
+#rnow .rn-next{font-size:17px;color:var(--dim);margin-top:8px}
+body.player #rnow .rn-t{font-size:56px}
+body.player #rnow .rn-time,body.player #rnow .rn-d{font-size:28px}
+body.player #rnow .rn-next{font-size:24px}
+body.player #rnow{bottom:24%}
+html.touch body.radio #stage-mono{font-size:40px!important;padding-top:6%}
+html.touch body.radio #stage-logo{top:6%;height:30%}
+html.touch body.radio #eq{top:41%;width:60px;height:18px}
+html.touch body.radio #eq i{width:8px}
+html.touch #rnow{bottom:5%;left:4%;right:4%}
+html.touch #rnow .rn-t{font-size:17px}
+html.touch #rnow .rn-time{font-size:12px;margin-top:3px}
+html.touch #rnow .rn-d{font-size:12px;margin-top:3px}
+html.touch #rnow .rn-next{display:none}
+html.touch #rnow .rn-bar{margin-top:5px;height:3px}
+html.touch #app{overflow:visible;height:auto}
+/* only the page itself scrolls (body must not be its own scroll box, or the pinned player can't stick) */
+html.touch{overflow-x:hidden;overflow-y:auto}
+html.touch body{overflow:visible;height:auto}
+/* radio: the programme is shown once — in the big area — not repeated under it */
+body.radio #hero-epg{display:none!important}
+html.touch #rnow .rn-next{display:block;font-size:12px;margin-top:3px}
+/* phone controls go to the top corner on radio so they never sit on the programme text */
+html.touch body.radio #tctrl{top:10px;bottom:auto}
+.hints>span{white-space:nowrap}
+.hints{flex-wrap:nowrap}

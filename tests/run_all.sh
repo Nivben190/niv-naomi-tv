@@ -1,0 +1,29 @@
+#!/bin/bash
+# Runs every test on every platform. ENGINE=chromium (TV, Samsung, Android, computer) or ENGINE=webkit (iPhone/iPad Safari engine).
+cd "$(dirname "$0")"
+ENGINE=${ENGINE:-chromium}; export ENGINE
+build(){ (cd .. && python3 tools/build_bundle.py "$1" >/dev/null); }
+build 9999999999
+python3 server.py 2>/dev/null & SRV=$!; trap "kill $SRV 2>/dev/null; rm -f ../www/bundle.html ../www/version.json" EXIT; sleep 1
+fail=0
+run(){ name="$1"; must="$2"; shift 2; out=$(timeout 300 "$@" 2>&1)
+  if echo "$out" | grep -qE "FAIL|Traceback|errors: \[['\"]|Error:" || ! echo "$out" | grep -qE "$must"; then
+    echo "✗ $name"; echo "$out" | tail -8; fail=1; else echo "✓ $name"; fi; }
+if [ "$ENGINE" = chromium ]; then
+run "Samsung: play + switch channel"                     "zap: .* -> .* \| playing: True" python3 tizen.py
+run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: Keshet" python3 mobile.py
+run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 order.py
+build 1000
+run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True" python3 update2.py
+build 9999999999
+run "TV + phone: TV guide screen"                        "phone errors: \[\]" python3 guide_test.py
+run "TV: radio list, guide, play, switch, opens on TV"   "after reload opens in: 📺" python3 radio_test.py
+run "Samsung: radio list, guide, play, switch"           "after zap: גלי צה״ל \| playing: True" python3 radio_test.py tizen
+run "TV/Samsung/Android/computer/iPhone-size: TV↔radio by remote, tap, click" "iphone .* PASS" python3 switch_test.py tv tizen phone desktop iphone
+run "Phones+tablets 320–1024px: buttons uncovered, no cut text" "^PASS" python3 tap_layout_test.py
+run "Android/iPhone/tablet/iPad: scrolling, pinned player, radio panel" "ALL PASS" python3 touch_scroll_test.py
+else
+run "Safari engine — iPhone/phone/computer: TV↔radio by tap and click" "iphone .* PASS" python3 switch_test.py phone desktop iphone
+run "Safari engine — phones+tablets 320–1024px: buttons uncovered, no cut text" "^PASS" python3 tap_layout_test.py
+fi
+[ $fail = 0 ] && echo "=== ALL TESTS PASS ($ENGINE) ===" || { echo "=== SOME TESTS FAILED ($ENGINE) ==="; exit 1; }

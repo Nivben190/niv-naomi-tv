@@ -1,0 +1,30 @@
+import asyncio
+from playwright.async_api import async_playwright
+from common import launch, APP_DIR, ENGINE
+m3u='#EXTM3U\n#EXTINF:-1 tvg-id="Kan11.il@SD" group-title="General",Kan 11 (1080p)\nhttp://127.0.0.1:8099/redir/ch1/master.m3u8\n#EXTINF:-1 tvg-id="5Gold.il@SD" group-title="Undefined",5Gold (1080p)\nhttp://127.0.0.1:8099/redir/ch2/master.m3u8\n#EXTINF:-1 tvg-id="One.il@SD" group-title="Undefined",One (1080p)\nhttp://127.0.0.1:8099/redir/ch3/master.m3u8\n#EXTINF:-1 tvg-id="Foody.il@SD" group-title="Cooking",Foody\nhttp://127.0.0.1:8099/redir/ch1/master.m3u8\n#EXTINF:-1 tvg-id="Keshet12.il@SD" group-title="General",Keshet 12\nhttp://127.0.0.1:8099/redir/ch2/master.m3u8\n#EXTINF:-1 tvg-id="FreeTVMoviesAction.il@SD" group-title="Movies",FreeTV Movies Action\nhttp://127.0.0.1:8099/redir/ch3/master.m3u8\n#EXTINF:-1 tvg-id="5Sport.il@SD" group-title="Sports",5Sport\nhttp://127.0.0.1:8099/redir/ch1/master.m3u8\n#EXTINF:-1 tvg-id="Junior.il@SD" group-title="Kids",Junior\nhttp://127.0.0.1:8099/redir/ch2/master.m3u8\n'
+newb=open(APP_DIR+'/bundle.html',encoding='utf-8').read().replace('<title>Hila TV</title>','<title>UPDATED-2000</title>').replace('window.APP_V = 1000','window.APP_V = 2000')
+async def main():
+  async with async_playwright() as p:
+    b=await launch(p); pg=await (await b.new_context(viewport={'width':1600,'height':900})).new_page()
+    errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    async def route(r):
+      u=r.request.url
+      if 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=m3u,headers={'access-control-allow-origin':'*'})
+      elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
+      elif 'hilajamal.github.io/live-tv/version.json' in u: await r.fulfill(body='{"v":2000}',headers={'access-control-allow-origin':'*'})
+      elif 'hilajamal.github.io/live-tv/bundle.html' in u: await r.fulfill(body=newb,headers={'access-control-allow-origin':'*','content-type':'text/html'})
+      elif '127.0.0.1' in u: await r.continue_()
+      else: await r.abort()
+    await pg.route('**/*',route)
+    await pg.goto('http://127.0.0.1:8099/app/index.html'); await pg.wait_for_timeout(1500)
+    print('boot 1:', await pg.title(), await pg.evaluate('window.APP_V'))
+    print('order:', await pg.evaluate("()=>[...document.querySelectorAll('.all-row .card .name')].map(e=>e.textContent)"))
+    print('rows:', await pg.evaluate("()=>[...document.querySelectorAll('.row-title')].map(e=>e.firstChild.textContent.trim())"))
+    await pg.wait_for_timeout(3000)   # automatic check after 3s
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1200)
+    print('player:', await pg.evaluate("document.body.classList.contains('player')"))
+    await pg.evaluate('window.tvResume()'); await pg.wait_for_timeout(2500)   # app comes back to the screen
+    print('boot 2:', await pg.title(), await pg.evaluate('window.APP_V'), '| player resumed:', await pg.evaluate("document.body.classList.contains('player')"), '| toast:', await pg.evaluate("document.getElementById('toast').textContent"))
+    print('errors:', errs)
+    await b.close()
+asyncio.run(main())

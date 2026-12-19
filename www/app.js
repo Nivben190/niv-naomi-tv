@@ -490,7 +490,24 @@
     if (settings.preview && !isTouch && !editing) previewT = setTimeout(function () { play(ch, rows[focus.r].items, true); }, PREVIEW_DELAY);
     else stopPlayback();
   }
+  // radio: what is on air, written out in full on the big screen (no cut-off text)
+  var rnowCh = null;
+  function renderRadioNow(ch) {
+    rnowCh = ch || rnowCh; ch = rnowCh;
+    var el = $('rnow'); if (!el) return;
+    if (!ch || !ch.radio) { el.innerHTML = ''; return; }
+    var nn = nowNext(ch), h = '';
+    if (nn && nn.now) {
+      wantInfo(nn.now);
+      h += '<div class="rn-t">' + esc(nn.now.t) + '</div><div class="rn-time">' + rng(nn.now) + '</div>' +
+        '<div class="rn-bar"><i style="width:' + pct(nn.now) + '%"></i></div>' +
+        (nn.now.d ? '<div class="rn-d">' + esc(nn.now.d) + '</div>' : '');
+    } else h += '<div class="rn-t">' + esc(ch.name) + '</div>';
+    if (nn && nn.next) h += '<div class="rn-next">אחר כך ' + hhmm(nn.next.s) + ' · ' + esc(nn.next.t) + '</div>';
+    el.innerHTML = h;
+  }
   function setStageLogo(ch) {
+    renderRadioNow(ch);
     var img = $('stage-logo'), mono = $('stage-mono');
     stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
     // the monogram shows at once and stays until the logo has really loaded: never an empty screen
@@ -1154,6 +1171,7 @@
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { rowsEl.addEventListener(t, function () { clearTimeout(pressT); }); });
   rowsEl.addEventListener('scroll', function () { clearTimeout(pressT); }, true);
+  window.addEventListener('scroll', function () { clearTimeout(pressT); }, { passive: true });
   rowsEl.addEventListener('contextmenu', function (e) { if (cardAt(e.target)) e.preventDefault(); });
   rowsEl.addEventListener('click', function (e) {
     var hit = cardAt(e.target); if (!hit || !hit.ch) return;
@@ -1172,7 +1190,6 @@
       else { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
       recent = [hit.ch.key].concat(recent.filter(function (k) { return k !== hit.ch.key; })).slice(0, 20);
       save('tv.recent', recent);
-      try { window.scrollTo(0, 0); } catch (e) {}
     } else enterPlayer(hit.ch, rows[hit.r].items);   // mouse on a computer/TV browser
   });
   Array.prototype.forEach.call(document.querySelectorAll('.top-btn'), function (b, i) {
@@ -1312,7 +1329,9 @@
   var progInfo = load('tv.rinfo', {}), infoQueue = [], infoBusy = false;
   function infoText(x) {
     if (!x) return '';
-    var meta = [x.h ? 'מגיש/ה: ' + x.h : '', x.w ? 'משודרת ' + x.w : ''].filter(Boolean).join(' · ');
+    // times are wrapped in a left-to-right isolate so "12:00–14:00" is not flipped inside Hebrew text
+    var w = x.w ? x.w.replace(/(\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2})/, '\u2066$1\u2069') : '';
+    var meta = [x.h ? 'מגיש/ה: ' + x.h : '', w ? 'משודרת ' + w : ''].filter(Boolean).join(' · ');
     return [x.a || '', meta].filter(Boolean).join(' — ');
   }
   function applyInfo(p) { var x = p && p.u && progInfo[p.u]; if (x && !p.d) p.d = infoText(x); }
@@ -1356,7 +1375,7 @@
     all.forEach(function (ch) {
       var k = ch.key.replace(/^r\./, ''), slug = RADIO_EPG[k]; if (!slug) return;
       var id = 'radio:' + slug; epgOf[ch.key] = id;
-      var c = load('tv.repg.' + slug, null);
+      var c = load('tv.repg2.' + slug, null);
       if (c && c.items) epg[id] = c.items;
       var last = c && c.items && c.items.length ? c.items[c.items.length - 1].e : 0;
       if (!c || Date.now() - c.at > 3 * 3600e3 || last < Date.now() + 2 * 3600e3) todo.push(slug);
@@ -1368,7 +1387,7 @@
       fetchText('https://www.kan.org.il/content/kan/' + slug + '/', 20000).then(function (html) {
         var items = parseKanSchedule(html);
         if (items.length) {
-          epg['radio:' + slug] = items; save('tv.repg.' + slug, { at: Date.now(), items: items }); epgChanged();
+          epg['radio:' + slug] = items; save('tv.repg2.' + slug, { at: Date.now(), items: items }); epgChanged();
           all.forEach(function (ch) { if (epgOf[ch.key] === 'radio:' + slug) wantNowNextInfo(ch); });
         }
       }).catch(function () {}).then(function () { setTimeout(next, 300); });
@@ -1394,10 +1413,11 @@
     epgUiT = setTimeout(function () {
       if (mode === 'browse') refreshCards();
       if (mode === 'player') showOSD(pending || current, true);
+      renderRadioNow();
       if (mode === 'guide') renderGuide();
     }, 300);
   }
-  setInterval(function () { loadEpg(false); if (mode === 'browse') refreshCards(); if (mode === 'guide') renderGuide(); }, 60 * 1000);
+  setInterval(function () { loadEpg(false); if (mode === 'browse') refreshCards(); if (mode === 'guide') renderGuide(); renderRadioNow(); }, 60 * 1000);
 
   // ---------- full guide screen ----------
   var GUIDE_SPAN = isTouch && (window.innerWidth || 800) < 700 ? 90 : 180;   // minutes visible
