@@ -1420,6 +1420,7 @@
   window.tvKey = function (code) { handleKey({ keyCode: code, repeat: false, preventDefault: function () {} }); };
   document.addEventListener('keydown', handleKey);
   function handleKey(e) {
+    if (document.activeElement && document.activeElement.id === 'vod-q') { vodTyping(e); return; }
     var k = e.keyCode;
     if (k === 461) k = K.BACK_ESC;                                   // LG webOS back key
     if (isWebOS && k === 33) k = K.CH_UP;                            // LG remote CH+ / CH- arrive as PageUp / PageDown
@@ -1504,6 +1505,7 @@
   }
   document.addEventListener('keyup', function (e) {
     if (e.keyCode !== K.ENTER) return;
+    if (document.activeElement && document.activeElement.id === 'vod-q') return;
     e.preventDefault();
     clearTimeout(okLongT);
     var wasDown = okDownAt; okDownAt = 0;
@@ -1968,22 +1970,32 @@
   var KAN = 'https://www.kan.org.il';
   var VOD_FIXED = [
     { t: 'תיאטרון מצולם', d: 'שידורים טלוויזיוניים של הצגות מופת מהתיאטרות הגדולים בישראל', img: '', href: '/content/archive1/projects/p-839450/' },
-    { t: 'מופע 40 שנים למחכים למשיח', d: 'שלום חנוך', img: '', href: '/content/kan/kan-11/p-955645/' }
+    { t: 'מופע 40 שנים למחכים למשיח', d: 'שלום חנוך מופע חי', img: '', href: '/content/kan/kan-11/p-955645/' }
   ];
+  // every row of the library: [key, title, Kan lobby page (or null = thematic, filled by matching titles), title filter]
   var VOD_ROWS = [
-    ['plays', '🎭 הצגות ותיאטרון', /תיאטר|הצג|מחזה|מחזמר/],
-    ['fest', '🏆 פסטיבלי זמר ואירוויזיון', /אירוויזיון|אירווזיון|פסטיבל הזמר|קדם/],
-    ['shows', '🎤 הופעות וקונצרטים', /הופע|מופע|קונצרט|חגיג|ג'אז|ג׳אז|פסטיבל|לילות|שירה בציבור|צוותא|מחווה|יום הולדת/],
-    ['more', '🎶 עוד מוזיקה מהארכיון', /./]
+    ['plays', '🎭 הצגות ותיאטרון', null, /תיאטר|הצג|מחזה|מחזמר/],
+    ['shows', '🎤 הופעות וקונצרטים', null, /הופע|מופע|קונצרט|חגיג|ג'אז|ג׳אז|פסטיבל(?! הזמר)|לילות|שירה בציבור|צוותא|מחווה|יום הולדת|שרים/],
+    ['fest', '🏆 פסטיבלי זמר ואירוויזיון', null, /אירוויזיון|אירווזיון|פסטיבל הזמר|קדם/],
+    ['box', '🆕 כאן BOX — סדרות ותוכניות', '/lobby/kan-box/'],
+    ['news', '📰 אקטואליה ותחקירים', '/lobby/newstv/'],
+    ['series', '🎞 סדרות מהארכיון', '/lobby/series/'],
+    ['treasury', '🗄 אוצרות הארכיון', '/lobby/archive_treasury/'],
+    ['archive', '📼 מהארכיון', '/lobby/archive/'],
+    ['projects', '📁 פרויקטים מיוחדים', '/lobby/archive_projects/'],
+    ['sport', '⚽ כאן ספורט', '/lobby/kan_sport/'],
+    ['music', '🎶 עוד מוזיקה מהארכיון', '/lobby/archive_music/']
   ];
-  var vodRows = [], vodR = 0, vodC = 0, vodLevel = 0, vodProg = null, vodEps = [], vodE = 0, vodBusy = false, vodFrom = null;
+  var vodGen = 0, vodRows = [], vodBase = [], vodR = 0, vodC = 0, vodLevel = 0, vodProg = null, vodEps = [], vodE = 0, vodBusy = false, vodFrom = null, vodQ = '';
   function cleanTitle(s) {
-    return (s || '').replace(/Poster Image Small[^|]*?\d+\s*[xX]\s*\d+\s*/g, '').replace(/פוסטר קטן/g, '').replace(/\.?\s*כאן ארכיון\s*\|?/g, '')
-      .replace(/^\s*\|\s*|\s*\|\s*$/g, '').replace(/\s+/g, ' ').trim();
+    s = (s || '').replace(/Poster Image (Small|Big)[^|]*?\d+\s*[xX]\s*\d+\s*(\(\d+\))?/g, '').replace(/\d*\s*Cover Image\s*\d+\s*[xX]\s*\d+\s*(\(\d+\))?/gi, '')
+      .replace(/פוסטר קטן/g, '').replace(/\.?\s*כאן ארכיון\s*\|?/g, '').replace(/^\s*\|\s*|\s*\|\s*$/g, '').replace(/\s+/g, ' ').trim();
+    if (/^(-|לוגו|\d+|\d*\s*pic)$/i.test(s) || /\.(jpe?g|png|webp)$/i.test(s) || s.length < 2) return '';
+    return s;
   }
   function kanUrl(h) { return !h ? '' : h.indexOf('//') === 0 ? 'https:' + h : h[0] === '/' ? KAN + h : h; }
   function parseHtml(h) { return new DOMParser().parseFromString(h, 'text/html'); }
-  function lobbyItems(html, filter) {
+  function lobbyItems(html) {
     var d = parseHtml(html), m = {}, out = [];
     var as = d.querySelectorAll('a[href*="/content/"]');
     for (var i = 0; i < as.length; i++) {
@@ -1991,59 +2003,104 @@
       var e = m[href]; if (!e) { e = m[href] = { href: href, t: '', d: '', img: '' }; out.push(e); }
       if (img && !e.img) { e.img = kanUrl(img.getAttribute('src') || img.getAttribute('data-src') || ''); e.t = cleanTitle(img.getAttribute('alt')); }
       var h3 = a.querySelector('h3, h4, .title'), tx = (h3 || a).textContent.replace(/\s+/g, ' ').trim();
+      if (/^לצפייה/.test(tx)) tx = '';
       if (tx && !e.d) e.d = tx;
-      if (h3 && tx.length <= 40 && /\d|פסטיבל|אירוויזיון|אירווזיון|קדם/.test(tx) && !e.short) e.short = tx;           // a short card title ("פסטיבל הזמר והפזמון 78'") beats a photo caption
+      if (h3 && tx.length <= 40 && /\d|פסטיבל|אירוויזיון|אירווזיון|קדם/.test(tx) && !e.short) e.short = tx;   // "פסטיבל הזמר והפזמון 78'" beats a photo caption
     }
     return out.filter(function (e) {
       if (!e.img) return false;
-      if (e.short) { e.t = e.short; delete e.short; }
+      if (e.short) { if (e.t && e.t !== e.short) e.d = e.t + ' — ' + e.d; e.t = e.short; delete e.short; }   // keep the caption (artist) searchable
       if (!e.t) e.t = e.d.slice(0, 60);
-      if (!e.t) return false;
-      return !filter || filter.test(e.t + ' ' + e.d);
+      return !!e.t;
     });
   }
-  function loadVodCatalog() {
-    var c = load('tv.vod.cat2', null);
-    if (c && c.rows && Date.now() - c.at < 24 * 3600e3) return Promise.resolve(c.rows);
-    return Promise.all([
-      fetchText(KAN + '/lobby/archive_music/', 30000).then(function (h) { return lobbyItems(h); }).catch(function () { return []; }),
-      fetchText(KAN + '/lobby/series/', 30000).then(function (h) { return lobbyItems(h, /תיאטר|הצג|מחזה|ג'אז|קונצרט|פסטיבל|מופע|הופע/); }).catch(function () { return []; })
-    ]).then(function (lists) {
-      var seen = {}, items = [];
-      VOD_FIXED.concat(lists[0], lists[1]).forEach(function (it) { if (!seen[it.href]) { seen[it.href] = 1; items.push(it); } });
-      var rowsOut = VOD_ROWS.map(function (r) { return { k: r[0], title: r[1], items: [] }; });
-      items.forEach(function (it) {
-        var txt = it.t + ' ' + it.d + ' ' + it.href;
-        for (var i = 0; i < VOD_ROWS.length; i++) if (VOD_ROWS[i][2].test(txt) || (VOD_ROWS[i][0] === 'fest' && /eurovision/.test(it.href))) { rowsOut[i].items.push(it); break; }
+  // the library: Kan's lobby pages, fetched together, sorted into rows; kept for 12 hours
+  function loadVodCatalog(onPart) {
+    var c = load('tv.vod.cat3', null);
+    if (c && c.rows && Date.now() - c.at < (c.full ? 12 : 1) * 3600e3) return Promise.resolve(c.rows);
+    var got = {};
+    var pages = VOD_ROWS.filter(function (r) { return r[2]; });
+    function build() {
+      var seen = {}, rowsOut = VOD_ROWS.map(function (r) { return { k: r[0], title: r[1], items: [] }; });
+      var byKey = {}; rowsOut.forEach(function (r) { byKey[r.k] = r; });
+      var src = [['music', VOD_FIXED]].concat(pages.map(function (r) { return [r[0], got[r[0]] || []]; }));
+      // music archive first, so concerts land in the themed rows before anything else claims them
+      src.sort(function (a, b) { return (b[0] === 'music') - (a[0] === 'music'); });
+      src.forEach(function (sl) {
+        sl[1].forEach(function (it) {
+          if (seen[it.href]) return; seen[it.href] = 1;
+          var txt = it.t + ' ' + it.d + ' ' + it.href, row = byKey[sl[0]];
+          if (sl[0] === 'music' || sl[0] === 'series' || sl[0] === 'archive' || sl[0] === 'projects' || sl[0] === 'box')
+            for (var i = 0; i < 3; i++) if (VOD_ROWS[i][3].test(txt) || (i === 2 && /eurovision/.test(it.href))) { row = byKey[VOD_ROWS[i][0]]; break; }
+          row.items.push(it);
+        });
       });
-      rowsOut = rowsOut.filter(function (r) { return r.items.length; });
-      if (rowsOut.length) save('tv.vod.cat2', { at: Date.now(), rows: rowsOut });
+      return rowsOut.filter(function (r) { return r.items.length; });
+    }
+    var gen = ++vodGen;
+    return Promise.all(pages.map(function (r) {
+      return fetchText(KAN + r[2], 30000).then(function (h) {
+        if (gen !== vodGen) return;                       // left the library: drop it, don't spend the TV's time on it
+        got[r[0]] = lobbyItems(h); if (onPart) onPart(build());
+      }).catch(function () {});
+    })).then(function () {
+      var rowsOut = build();
+      var n = Object.keys(got).length;
+      if (gen === vodGen && n) save('tv.vod.cat3', { at: Date.now(), full: n === pages.length, rows: rowsOut });   // a part missing: try again within the hour
       return rowsOut;
     });
   }
+  function vodComplete() { var c = load('tv.vod.cat3', null); return !!(c && c.rows); }
   function openVod() {
     clearTimeout(previewT);
     mode = 'vod'; vodLevel = 0;
     $('vod').classList.remove('hidden'); $('vod-eps').classList.add('hidden');
-    if (vodRows.length) { renderVod(); return; }
-    $('vod-rows').innerHTML = '<div class="ve-msg">טוען את הארכיון של כאן…</div>';
-    loadVodCatalog().then(function (r) {
-      vodRows = r; vodR = 0; vodC = 0;
-      if (!r.length) { $('vod-rows').innerHTML = '<div class="ve-msg">לא הצלחתי לטעון את הארכיון של כאן. נסו שוב בעוד רגע.</div>'; return; }
-      if (mode === 'vod' && vodLevel === 0) renderVod();
+    if (vodBase.length) { renderVod(); return; }
+    $('vod-rows').innerHTML = '<div class="ve-msg">טוען את הספרייה של כאן…</div>';
+    var show = function (r) {
+      if (mode !== 'vod' && mode !== 'player') return;   // closed meanwhile
+      vodBase = r; if (!vodQ) vodRows = r;
+      if (mode === 'vod' && vodLevel === 0 && r.length) renderVod();
+    };
+    loadVodCatalog(show).then(function (r) {
+      show(r);
+      if (!r.length) $('vod-rows').innerHTML = '<div class="ve-msg">לא הצלחתי לטעון את הספרייה של כאן. נסו שוב בעוד רגע.</div>';
     });
   }
-  function closeVod() { mode = 'browse'; $('vod').classList.add('hidden'); applyFocus(); }
+  function closeVod() {
+    if (!vodComplete()) { vodGen++; vodBase = []; vodRows = []; }   // half-loaded: stop now, load again next time
+    mode = 'browse'; $('vod').classList.add('hidden'); $('vod-q').blur(); applyFocus(); }
+  // search: every programme title and description in the library
+  function vodSearch(q) {
+    vodQ = q.trim();
+    if (!vodQ) { vodRows = vodBase; }
+    else {
+      var words = vodQ.toLowerCase().split(/\s+/), hits = [], seen = {};
+      vodBase.forEach(function (r) {
+        r.items.forEach(function (it) {
+          var txt = (it.t + ' ' + it.d).toLowerCase();
+          if (!seen[it.href] && words.every(function (w) { return txt.indexOf(w) >= 0; })) { seen[it.href] = 1; hits.push(it); }
+        });
+      });
+      vodRows = [{ k: 'q', title: hits.length ? '🔎 תוצאות עבור "' + vodQ + '"' : '🔎 לא נמצא "' + vodQ + '" — נסו מילה אחרת', items: hits }].concat(vodBase);
+    }
+    vodR = vodQ ? 0 : vodR; vodC = 0;
+    renderVod();
+  }
+  var vodQT = null;
+  $('vod-q').addEventListener('input', function () { clearTimeout(vodQT); var v = this.value; vodQT = setTimeout(function () { vodSearch(v); }, 250); });
   function renderVod() {
-    var html = '', first = isTouch ? 0 : Math.max(0, Math.min(vodR, vodRows.length - 3));
+    var q = $('vod-q'); q.parentNode.classList.toggle('f', vodR < 0 && !isTouch);
+    var html = '', first = isTouch ? 0 : Math.max(0, Math.min(Math.max(vodR, 0), vodRows.length - 3));
     for (var r = first; r < (isTouch ? vodRows.length : Math.min(vodRows.length, first + 3)); r++) {
       var row = vodRows[r], cards = '';
-      for (var c = 0; c < row.items.length; c++) {
+      // only the cards near the focus are drawn: a row can hold hundreds of programmes
+      var c0 = isTouch ? 0 : (r === vodR ? Math.max(0, vodC - 2) : 0), c1 = isTouch ? Math.min(row.items.length, 80) : Math.min(row.items.length, c0 + 7);
+      for (var c = c0; c < c1; c++) {
         var it = row.items[c];
-        cards += '<div class="vc' + (r === vodR && c === vodC && !isTouch ? ' f' : '') + '" data-r="' + r + '" data-c="' + c + '"><div class="vi" style="background-image:url(\'' + esc(it.img) + '\')"></div><div class="vt">' + esc(it.t) + '</div></div>';
+        cards += '<div class="vc' + (r === vodR && c === vodC && !isTouch ? ' f' : '') + '" data-r="' + r + '" data-c="' + c + '"><div class="vi"><img loading="lazy" src="' + esc(it.img) + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div class="vt">' + esc(it.t) + '</div></div>';
       }
-      var shift = (!isTouch && r === vodR) ? Math.max(0, vodC - 2) * 318 : 0;
-      html += '<div class="vr"><h3>' + esc(row.title) + '</h3><div class="vr-track" style="transform:translateX(' + shift + 'px)">' + cards + '</div></div>';
+      html += '<div class="vr"><h3>' + esc(row.title) + '</h3><div class="vr-track">' + cards + '</div></div>';
     }
     $('vod-rows').innerHTML = html;
   }
@@ -2053,16 +2110,29 @@
       else if (k === K.DOWN || k === K.CH_DOWN) vodE = Math.min(vodEps.length - 1, vodE + 1);
       renderEps(); return;
     }
+    if (vodR < 0) { if (k === K.DOWN && vodRows.length) { vodR = 0; vodC = 0; renderVod(); } return; }
     if (!vodRows.length) return;
-    if (k === K.LEFT) vodC = Math.min(vodRows[vodR].items.length - 1, vodC + 1);          // RTL: left = next
+    var n = vodRows[vodR].items.length;
+    if (k === K.LEFT) vodC = Math.min(n - 1, vodC + 1);          // RTL: left = next
     else if (k === K.RIGHT) vodC = Math.max(0, vodC - 1);
-    else if (k === K.DOWN) { vodR = Math.min(vodRows.length - 1, vodR + 1); vodC = Math.min(vodC, vodRows[vodR].items.length - 1); }
-    else if (k === K.UP) { vodR = Math.max(0, vodR - 1); vodC = Math.min(vodC, vodRows[vodR].items.length - 1); }
+    else if (k === K.DOWN) { vodR = Math.min(vodRows.length - 1, vodR + 1); vodC = Math.min(vodC, Math.max(0, vodRows[vodR].items.length - 1)); }
+    else if (k === K.UP) { if (vodR === 0) vodR = -1; else { vodR--; vodC = Math.min(vodC, Math.max(0, vodRows[vodR].items.length - 1)); } }
     renderVod();
   }
   function vodOK() {
     if (vodLevel === 1) { playEpisode(vodEps[vodE]); return; }
+    if (vodR < 0) { var q = $('vod-q'); q.focus(); try { q.click(); } catch (e) {} return; }      // the TV shows its keyboard
     var it = vodRows[vodR] && vodRows[vodR].items[vodC]; if (it) openProgram(it);
+  }
+  // keys while typing in the search box: letters go to the box; OK / ▼ finish, back clears and leaves
+  function vodTyping(e) {
+    var k = e.keyCode;
+    if (k === 461) k = K.BACK_ESC;
+    if (k === K.ENTER || k === K.DOWN || k === 65376 /* Tizen keyboard Done */) {
+      e.preventDefault(); $('vod-q').blur(); vodSearch($('vod-q').value); if (vodRows.length) { vodR = 0; vodC = 0; } renderVod(); return true;
+    }
+    if (k === K.BACK_TIZEN || k === K.BACK_ESC || k === 65385 /* Tizen keyboard Cancel */) { e.preventDefault(); $('vod-q').blur(); vodR = -1; renderVod(); return true; }
+    return true;
   }
   function vodBack() {
     if (vodLevel === 1) { vodLevel = 0; $('vod-eps').classList.add('hidden'); renderVod(); return; }

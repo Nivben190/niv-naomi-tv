@@ -40,11 +40,24 @@ async def main():
     rows=await pg.evaluate("()=>[...document.querySelectorAll('#vod .vr h3')].map(h=>h.textContent)")
     res['rows']=rows; res['plays row first']=bool(rows) and 'הצגות' in rows[0]
     res['festival row']=any('אירוויזיון' in r for r in rows); res['shows row']=any('הופעות' in r for r in rows)
-    res['non-music series left out']=not await pg.evaluate("()=>[...document.querySelectorAll('.vc .vt')].some(e=>e.textContent.includes('משהו אחר'))")
-    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat2')||'{}')")
+    # the whole library: other series land in their own row; search finds programmes by name
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(200)
+    res['▲ from first row = search box']=await pg.evaluate("document.querySelector('.vod-search').classList.contains('f')")
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+    res['OK opens typing']=await pg.evaluate("document.activeElement.id==='vod-q'")
+    await pg.keyboard.type('חזה'); await pg.wait_for_timeout(600)
+    res['search results']=await pg.evaluate("document.querySelector('#vod .vr h3').textContent")
+    res['finds עפרה חזה (by artist)']=await pg.evaluate("[...document.querySelectorAll('#vod .vr')][0].textContent.includes('1983')")
+    res['typing s/l/r not taken as shortcuts']=await pg.evaluate("document.body.classList.contains('radio')")==False
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+    res['OK leaves the box, focus on result']=await pg.evaluate("document.activeElement.id!=='vod-q' && !!document.querySelector('#vod .vc.f')")
+    await pg.evaluate("document.getElementById('vod-q').value=''; document.getElementById('vod-q').dispatchEvent(new Event('input'))"); await pg.wait_for_timeout(500)
+    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat3')||'{}')")
+    res['other series in their row']=any(r['title'].startswith('🎞') and any(i['t']=='משהו אחר' for i in r['items']) for r in cat.get('rows',[]))
     res['more-music row (4th)']=[r['title'] for r in cat.get('rows',[])][-1:]==['🎶 עוד מוזיקה מהארכיון']
     res['poster title cleaned']=any(i['t']=='בטברנה' for r in cat.get('rows',[]) for i in r['items'])
     await pg.screenshot(path='vod_rows.png')
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(150)
     # OK on "תיאטרון מצולם" → its plays
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
     eps=await pg.evaluate("()=>[...document.querySelectorAll('#ve-list .ve-it')].map(e=>e.textContent)")
@@ -89,7 +102,8 @@ async def main():
     # the banner is not on screen all the time: gone after a few seconds, back on any key
     await pg.wait_for_timeout(6500)
     res['banner hides by itself']=await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='0'")
-    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(600)
+    if not res['banner hides by itself']: print('debug: bar open', await pg.evaluate("document.getElementById('cubar').className"), await pg.evaluate("document.getElementById('tsbar').className"))
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(700)
     res['banner shows on a key']=await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='1'")
     # ▲ does not zap away from the show
     await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(800)

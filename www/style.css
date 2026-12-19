@@ -517,15 +517,21 @@ html.touch .pl-desc{font-size:14px;min-height:60px}
 /* concerts & plays (Kan archive VOD) */
 #vod{position:absolute;inset:0;z-index:20;background:#0d0609;padding:30px 60px 0;display:flex;flex-direction:column;overflow:hidden}
 #vod.hidden,#vod-eps.hidden{display:none}
-.vod-head{display:flex;align-items:baseline;gap:24px;margin-bottom:14px}
+.vod-head{display:flex;align-items:center;justify-content:space-between;gap:40px;margin-bottom:18px}
 .vod-head h2{font-size:40px;margin:0}
-.vod-head small{font-size:20px;opacity:.7}
+.vod-search{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.08);border:3px solid transparent;border-radius:30px;padding:8px 20px;width:620px}
+.vod-search.f,.vod-search:focus-within{border-color:#e8b07a}
+.vod-search span{font-size:24px}
+#vod-q{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:24px}
+#vod-q::placeholder{color:rgba(255,255,255,.5)}
+.vod-foot{position:absolute;left:60px;bottom:18px;font-size:19px;opacity:.6}
+.vc .vi img{width:100%;height:100%;object-fit:cover;display:block}
 #vod-rows{flex:1;overflow:hidden}
 .vr{margin-bottom:22px}
 .vr h3{font-size:26px;margin:0 0 10px;font-weight:700}
 .vr-track{display:flex;gap:18px;transition:transform .2s}
 .vc{flex:none;width:300px;border-radius:14px;overflow:hidden;background:#24101a;border:4px solid transparent}
-.vc .vi{width:100%;height:170px;background:#3a1626 center/cover no-repeat}
+.vc .vi{width:100%;height:170px;background:#3a1626;overflow:hidden}
 .vc .vt{padding:8px 12px;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vc.f{border-color:#e8b07a;transform:scale(1.05)}
 #vod-eps{position:absolute;inset:0;background:#0d0609;z-index:2;padding:40px 60px;display:flex;flex-direction:column}
@@ -545,7 +551,10 @@ html.touch .vc{width:160px}
 html.touch .vc .vi{height:90px}
 html.touch .vc .vt{font-size:13px}
 html.touch .vod-head h2{font-size:22px}
-html.touch .vod-head small{display:none}
+html.touch .vod-head{flex-direction:column;align-items:stretch;gap:8px}
+html.touch .vod-search{width:auto;padding:6px 12px}
+html.touch #vod-q{font-size:16px}
+html.touch .vod-foot{display:none}
 html.touch #vod-eps{position:fixed;padding:calc(12px + env(safe-area-inset-top)) 12px 12px;overflow-y:auto}
 html.touch .ve-top{flex-direction:column;gap:10px}
 html.touch #ve-img{width:100%;height:auto;aspect-ratio:16/9}
