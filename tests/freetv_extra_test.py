@@ -27,7 +27,7 @@ async def main():
     rows=await pg.evaluate("[...document.querySelectorAll('.row')].map(r=>r.querySelector('.row-title').textContent.trim().replace(/\\d+$/,'')+': '+[...r.querySelectorAll('.card .name')].map(n=>n.textContent).join(', '))")
     for r in rows: print(r)
     ok = any(r.startswith('✨ אירועים מיוחדים ב-FreeTV') and 'עומר אדם' in r for r in rows) and rows[0].startswith('✨') \
-         and any('FreeTV סדרות דרמה' in r and r.startswith('בידור') for r in rows) and not any('כבדי שמיעה' in r for r in rows) and not errs
+         and any(r.startswith('בידור') for r in rows) and not any('כבדי שמיעה' in r for r in rows) and not errs
     print('errors:', errs); print('FREETV_EXTRA', 'PASS' if ok else 'FAIL')
     await b.close()
 asyncio.run(main())

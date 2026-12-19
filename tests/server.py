@@ -24,6 +24,16 @@ class H(http.server.SimpleHTTPRequestHandler):
                     L+=['#EXTINF:2.000000,','/ch1/index%d.m4s'%(sq%15)]
                 body='\n'.join(L)+'\n'
             b=body.encode(); self.send_response(200); self.send_header('Content-Type','application/vnd.apple.mpegurl'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if '/Manifest.ism/' in self.path:        # a 2-minute on-demand programme (like Kan's archive)
+            if self.path.split('?')[0].endswith('playlist.m3u8'):
+                body='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720\nindex.m3u8\n'
+            else:
+                L=['#EXTM3U','#EXT-X-VERSION:7','#EXT-X-TARGETDURATION:2','#EXT-X-PLAYLIST-TYPE:VOD','#EXT-X-MEDIA-SEQUENCE:0','#EXT-X-MAP:URI="/ch1/init.mp4"']
+                for sq in range(60):
+                    if sq%15==0 and sq: L.append('#EXT-X-DISCONTINUITY')
+                    L+=['#EXTINF:2.000000,','/ch1/index%d.m4s'%(sq%15)]
+                body='\n'.join(L)+'\n#EXT-X-ENDLIST\n'
+            b=body.encode(); self.send_response(200); self.send_header('Content-Type','application/vnd.apple.mpegurl'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
         if self.path.startswith('/redir/'):
             self.send_response(302); self.send_header('Location','/'+self.path[7:]); self.end_headers(); return
         super().do_GET()

@@ -1,0 +1,85 @@
+# "Concerts & plays": Kan archive catalogue (mocked pages), programme → episodes, play with the remote, seek, back to the list
+import asyncio, json
+from playwright.async_api import async_playwright
+from common import launch, APP_DIR, ENGINE
+m3u='#EXTM3U\n#EXTINF:-1 tvg-id="Kan11.il@SD" group-title="General",Kan 11\nhttp://127.0.0.1:8099/live/kan11/live.livx/playlist.m3u8\n'
+def card(href,alt,desc=''):
+    return f'<a href="{href}" class="card-link"><div class="block-img"><img src="/media/{abs(hash(href))%999}.jpg" alt="{alt}"></div><div class="card-body"><h3>{desc}</h3></div></a>'
+MUSIC='<html><body>'+card('/content/archive1/vod/p-991351/','ימי הפסטיבלים','מופעי מחווה לפסטיבלי הזמר')+card('/content/kan/eurovision-2023/p-11212/159594/','עפרה חזה','קדם אירוויזיון | 1983')+card('/content/archive1/archivemusic/p-731841/','Poster Image Small 239X360 בטברנה','תוכנית אירוח מוזיקלית')+'</body></html>'
+SERIES='<html><body>'+card('/content/archive1/projects/p-839450/','תיאטרון מצולם','שידורים טלוויזיונים של הצגות מופת')+card('/content/archive1/vod/p-1/','משהו אחר','סדרת דרמה')+'</body></html>'
+MAN='http://127.0.0.1:8099/vod/x/Manifest.ism/playlist.m3u8?fmp4'
+PLAYS='<html><head><meta name="description" content="הצגות מופת מהתיאטרות"></head><body><a href="/content/archive1/projects/p-839450/s1/">פרקים מלאים</a><script>var x="'+MAN+'";</script></body></html>'
+SEASON='<html><body>'+''.join(f'<a href="/content/archive1/projects/p-839450/s1/84{i}/"><h3>תיאטרון מצולם | הצגה {i}</h3></a>' for i in range(1,4))+'</body></html>'
+EP='<html><body><div data-player-id="x"></div><script>var src="'+MAN+'";</script></body></html>'
+async def main():
+  async with async_playwright() as p:
+    b=await launch(p); ctx=await b.new_context(viewport={'width':1920,'height':1080}); pg=await ctx.new_page()
+    errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    async def route(r):
+      u=r.request.url; H={'access-control-allow-origin':'*','content-type':'text/html; charset=utf-8'}
+      if 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=m3u,headers={'access-control-allow-origin':'*'})
+      elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
+      elif 'kan.org.il/lobby/archive_music' in u: await r.fulfill(body=MUSIC,headers=H)
+      elif 'kan.org.il/lobby/series' in u: await r.fulfill(body=SERIES,headers=H)
+      elif 'kan.org.il/content/archive1/projects/p-839450/s1/84' in u: await r.fulfill(body=EP,headers=H)
+      elif 'kan.org.il/content/archive1/projects/p-839450/s1/' in u: await r.fulfill(body=SEASON,headers=H)
+      elif 'kan.org.il/content/archive1/projects/p-839450/' in u: await r.fulfill(body=PLAYS,headers=H)
+      elif 'kan.org.il/content/' in u: await r.fulfill(body=EP,headers=H)
+      elif 'kan.org.il/media/' in u: await r.fulfill(status=404,body='')
+      elif '127.0.0.1' in u: await r.continue_()
+      else: await r.abort()
+    await pg.route('**/*',route)
+    await pg.goto('http://127.0.0.1:8099/app/index.html'); await pg.wait_for_timeout(2000)
+    res={}
+    # top bar → "הופעות והצגות"
+    for _ in range(6): await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(50)
+    for _ in range(10):
+      if await pg.evaluate("()=>document.querySelector('.top-btn.focus')?.dataset.action")=='vod': break
+      await pg.keyboard.press('ArrowLeft')
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+    rows=await pg.evaluate("()=>[...document.querySelectorAll('#vod .vr h3')].map(h=>h.textContent)")
+    res['rows']=rows; res['plays row first']=bool(rows) and 'הצגות' in rows[0]
+    res['festival row']=any('אירוויזיון' in r for r in rows); res['shows row']=any('הופעות' in r for r in rows)
+    res['non-music series left out']=not await pg.evaluate("()=>[...document.querySelectorAll('.vc .vt')].some(e=>e.textContent.includes('משהו אחר'))")
+    cat=await pg.evaluate("JSON.parse(localStorage.getItem('tv.vod.cat')||'{}')")
+    res['more-music row (4th)']=[r['title'] for r in cat.get('rows',[])][-1:]==['🎶 עוד מוזיקה מהארכיון']
+    res['poster title cleaned']=any(i['t']=='בטברנה' for r in cat.get('rows',[]) for i in r['items'])
+    await pg.screenshot(path='vod_rows.png')
+    # OK on "תיאטרון מצולם" → its plays
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+    eps=await pg.evaluate("()=>[...document.querySelectorAll('#ve-list .ve-it')].map(e=>e.textContent)")
+    res['episodes']=eps; res['3 plays listed']=len(eps)==3
+    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(200)
+    res['focus moves']='הצגה 2' in (await pg.evaluate("document.querySelector('#ve-list .f')?.textContent||''"))
+    await pg.screenshot(path='vod_eps.png')
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(4000)
+    res['in player']=await pg.evaluate("document.body.classList.contains('player')")
+    res['playing']=await pg.evaluate("(()=>{const v=document.getElementById('video');return !v.paused&&v.readyState>2})()")
+    t=await pg.evaluate("document.getElementById('tsbar').innerText"); res['progress banner']=t; res['shows duration']='2:00' in t
+    # ▶ ×2 = +60 s
+    t0=await pg.evaluate("document.getElementById('video').currentTime")
+    await pg.keyboard.press('ArrowLeft' if False else 'ArrowRight'); await pg.wait_for_timeout(150); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(2500)
+    t1=await pg.evaluate("document.getElementById('video').currentTime"); res['seek +60 s']=t1-t0>50
+    # OK menu: "from the start"
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+    for _ in range(4):
+      if await pg.evaluate("document.querySelector('#cubar .f')?.dataset.a")=='start': break
+      await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(100)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+    res['from start']=(await pg.evaluate("document.getElementById('video').currentTime"))<5
+    res['no live button']=await pg.evaluate("getComputedStyle(document.querySelector('#cubar [data-a=live]')).display=='none'")
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    # ▲ does not zap away from the show
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(800)
+    res['up keeps the show']='הצגה 2' in await pg.evaluate("document.getElementById('osd-title').textContent")
+    # back → episode list, playback stopped
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
+    res['back to episodes']=await pg.evaluate("!document.getElementById('vod').classList.contains('hidden') && !document.getElementById('vod-eps').classList.contains('hidden') && !document.body.classList.contains('player')")
+    res['stopped']=await pg.evaluate("!document.getElementById('video').getAttribute('src') || document.getElementById('video').paused")
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    res['back to channels']=await pg.evaluate("document.getElementById('vod').classList.contains('hidden')")
+    res['errors']=errs
+    for k,v in res.items(): print(k,':',v)
+    print('VOD', 'PASS' if all(v is True for v in res.values() if isinstance(v,bool)) and not errs else 'FAIL')
+    await b.close()
+asyncio.run(main())

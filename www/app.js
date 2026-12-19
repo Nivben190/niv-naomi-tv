@@ -24,7 +24,7 @@
   // rows in this order first; the rest by size; "other" always last
   var CAT_ORDER = ['news', 'general', 'entertainment', 'kids', 'sports', 'movies', 'series', 'music'];
 
-  var GROUP_HE = { special: '✨ אירועים מיוחדים ב-FreeTV', main: 'ערוצים מרכזיים', news: 'חדשות', sports: 'ספורט', kids: 'ילדים', entertainment: 'בידור וסדרות',
+  var GROUP_HE = { special: '✨ אירועים מיוחדים ב-FreeTV', worldnews: '🌍 חדשות באנגלית', main: 'ערוצים מרכזיים', news: 'חדשות', sports: 'ספורט', kids: 'ילדים', entertainment: 'בידור וסדרות',
     movies: 'סרטים', documentary: 'תעודה וטבע', music: 'מוזיקה', lifestyle: 'אוכל, טיולים ולייף סטייל', religious: 'דת ומסורת', world: 'שפות אחרות', other: 'עוד ערוצים' };
 
   // ---------- platform ----------
@@ -183,6 +183,26 @@
     });
   }
 
+  // official, free international news streams published by the broadcasters themselves
+  var WORLD_NEWS = [
+    ['wn.aje', 'Al Jazeera English', 'https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8', 'https://i.imgur.com/7bRVpnu.png'],
+    ['wn.f24en', 'France 24 English', 'https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8', ''],
+    ['wn.dw', 'DW English', 'https://amg01644-amg01644c1-amgplt0343.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg01644-amg01644c1-amgplt0343/playlist.m3u8', 'https://i.imgur.com/8MRNFb9.png'],
+    ['wn.nhk', 'NHK World-Japan', 'https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8', ''],
+    ['wn.reuters', 'Reuters TV', 'https://amg00453-reuters-amg00453c1-rakuten-uk-2110.playouts.now.amagi.tv/playlist/amg00453-reuters-reuters-rakutenuk/playlist.m3u8', 'https://i.imgur.com/6eQ2nCJ.png'],
+    ['wn.nbc', 'NBC News NOW', 'https://d1si3n1st4nkgb.cloudfront.net/10502/88896001/hls/master.m3u8?ads.xumo_channelId=88896001', 'https://i.imgur.com/JZt2qh5.png'],
+    ['wn.abc', 'ABC News Live', 'https://abcnews-livestreams.akamaized.net/out/v1/42a9b78d0a1f4b6599bbdfb1ae512bc4/abcn-live-01-cmaf-manifest/abcn-live-01-index.m3u8', ''],
+    ['wn.livenow', 'LiveNOW from FOX', 'https://aka-live1050.delivery.roku.com/eaf7d889-16e0-4c14-a299-a2932df9f467/t2-origin/out/v1/live.m3u8', 'https://i.imgur.com/1JnyzHv.png'],
+    ['wn.i24en', 'i24NEWS English', 'https://hlspackager.akamaized.net/live/DB/i24_ENGLISH/HLS/i24_ENGLISH.m3u8', '']
+  ];
+  function withWorld(list, code) {
+    if (code !== 'IL') return list;
+    var have = {}; list.forEach(function (c) { c.sources.forEach(function (u) { have[u] = 1; }); });
+    return list.concat(WORLD_NEWS.filter(function (w) { return !have[w[2]]; }).map(function (w) {
+      return { key: w[0], name: w[1], logo: w[3], cats: ['news'], sources: [w[2]], quality: '', flags: [], group: 'worldnews' };
+    }));
+  }
+
   // ---------- channel order ----------
   // well-known channels first (by tvg-id), the rest by category, then by name.
   // the viewer can reorder; their order is saved per country and new channels slot in after it.
@@ -203,7 +223,7 @@
     'MusicIL.il': 'מיוזיק IL', 'Pele.il': 'פלא', 'Logi.il': 'לוגי', 'YaldutiSongs.il': 'ילדותי שירים'
   };
   // groups in display order; every channel lands in exactly one group
-  var GROUPS = ['special', 'main', 'news', 'sports', 'kids', 'entertainment', 'movies', 'documentary', 'music', 'lifestyle', 'religious', 'world', 'other'];
+  var GROUPS = ['special', 'main', 'news', 'worldnews', 'sports', 'kids', 'entertainment', 'movies', 'documentary', 'music', 'lifestyle', 'religious', 'world', 'other'];
   var GROUP_OF_CAT = {
     sports: 'sports', auto: 'sports', outdoor: 'sports',
     kids: 'kids', animation: 'kids', family: 'kids',
@@ -263,6 +283,8 @@
     });
     return list.slice().sort(function (a, b) {
       var ya = yesNum(a), yb = yesNum(b);
+      if (ya > 300 && yb > 300) return ya - yb;
+      if (ya > 300) ya = 0; if (yb > 300) yb = 0;              // English news: numbered 301+, listed with their group
       if (ya || yb) return (ya || 1e6) - (yb || 1e6);
       var ga = GROUPS.indexOf(groupOf(a)), gb = GROUPS.indexOf(groupOf(b));
       if (ga !== gb) return ga - gb;
@@ -282,6 +304,7 @@
   function yesNum(c) {
     if (isRadio() || settings.country !== 'IL') return 0;
     if (YES_NUM[c.key]) return YES_NUM[c.key];
+    if (c.key.indexOf('wn.') === 0) { for (var w = 0; w < WORLD_NEWS.length; w++) if (WORLD_NEWS[w][0] === c.key) return 301 + w; }
     for (var i = 0; i < YES_BY_NAME.length; i++) if (YES_BY_NAME[i][0].test(c.orig || c.name)) return YES_BY_NAME[i][1];
     return 0;
   }
@@ -864,6 +887,7 @@
   }
   function exitPlayer() {
     cuHide(); plHide();
+    if (current && current.vod) { stopPlayback(); $('tsbar').innerHTML = ''; clearInterval(tsTimer); document.body.classList.remove('cu', 'ts'); }
     mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
     clearInterval(deepT);
     if (!isTouch) setMuted(true);
@@ -888,7 +912,7 @@
     if (quiet && !$('osd').classList.contains('show')) return;
     $('osd-num').textContent = ch.num;
     $('osd-title').textContent = ch.name;
-    var cats = ch.cats.map(function (c) { return CAT_HE[c] || c; }).join(' · ');
+    var cats = ch.vod ? (ch.prog || 'הופעות והצגות') : ch.cats.map(function (c) { return CAT_HE[c] || c; }).join(' · ');
     $('osd-meta').textContent = cats + (favs.indexOf(ch.key) >= 0 ? ' · ★ מועדף' : '');
     var l = $('osd-logo'); l.onerror = function () { l.style.visibility = 'hidden'; }; if (ch.logo) { l.style.visibility = ''; l.src = ch.logo; } else l.style.visibility = 'hidden';
     $('osd').classList.add('show');
@@ -958,13 +982,14 @@
     showTs(); showOSD(ch, true);
   }
   function goLive(ch) {
-    ch = ch || current; if (!ch) return;
+    ch = ch || current; if (!ch || ch.vod) return;
     ts = null; pausedAt = 0; killHls();
     play(ch, currentList || all, false);
     showTs(); toast('● חזרה לשידור חי');
   }
   function startOver() {
     if (!current) return;
+    if (current.vod) { video.currentTime = 0; showTs(); return; }
     if (!canCatchup(current)) { toast('אין צפייה מההתחלה בערוץ הזה'); return; }
     var p = chProgAt(current, wallNow());
     if (!p) { toast('אין מידע מתי התוכנית התחילה'); return; }
@@ -972,6 +997,7 @@
   }
   function tsJump(sec) {
     if (!current) return;
+    if (current.vod) { vodSeek(sec); return; }
     if (!canCatchup(current)) { showOSD(); return; }
     if (!ts) { if (sec < 0) playAt(current, Date.now() + sec * 1000); return; }
     var target = wallNow() + sec * 1000;
@@ -1000,12 +1026,15 @@
   // ---------- remote control bar: OK in the player opens it (for remotes without colour / ⏪⏩ keys) ----------
   var cuFocus = 0, cuT = null, CU_ACTS = ['list', 'start', 'back', 'pp', 'fwd', 'live'];
   function cuOpen() { return $('cubar').classList.contains('show'); }
-  function cuAvail(a) { return a === 'list' ? !!chProgs(current).length : a === 'pp' || canCatchup(current); }
+  function cuAvail(a) {
+    if (current && current.vod) return a !== 'live';
+    return a === 'list' ? !!chProgs(current).length : a === 'pp' || canCatchup(current);
+  }
   function cuShow() {
     var bar = $('cubar');
     var bs = bar.querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('na', !cuAvail(CU_ACTS[i]));
-    if (!cuOpen()) { cuFocus = CU_ACTS.indexOf(!canCatchup(current) ? 'list' : ts ? 'back' : 'start'); }
+    if (!cuOpen()) { cuFocus = CU_ACTS.indexOf(current.vod ? 'back' : !canCatchup(current) ? 'list' : ts ? 'back' : 'start'); }
     bar.classList.add('show'); cuPaint(); showOSD(); cuArm();
   }
   function cuArm() { clearTimeout(cuT); cuT = setTimeout(cuHide, 7000); }
@@ -1015,7 +1044,7 @@
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('f', i === cuFocus);
   }
   function cuDo(a) {
-    if (a === 'list') { cuHide(); plShow(); return; }
+    if (a === 'list') { cuHide(); if (current && current.vod) window.tvBack(); else plShow(); return; }
     if (a === 'start') startOver();
     else if (a === 'back') tsJump(-30);
     else if (a === 'fwd') tsJump(30);
@@ -1103,6 +1132,15 @@
     document.body.classList.toggle('ts', !!ts);
     var el = $('tsbar'); if (!el) return;
     clearInterval(tsTimer);
+    if (current && current.vod) {
+      document.body.classList.add('cu', 'ts');
+      var vupd = function () {
+        if (!current || !current.vod) { el.innerHTML = ''; clearInterval(tsTimer); return; }
+        el.innerHTML = '<span class="ts-badge">▶ ' + fmtClock(video.currentTime) + (video.duration ? ' / ' + fmtClock(video.duration) : '') + '</span>' +
+          '<span class="ts-prog">' + esc(current.name) + '</span><span class="ts-keys">OK — תפריט &nbsp; ◀ ▶ 30 שנ׳ &nbsp; חזור — לרשימת הפרקים</span>';
+      };
+      vupd(); tsTimer = setInterval(vupd, 1000); return;
+    }
     if (!ts) { el.innerHTML = ''; return; }
     function upd() {
       if (!ts) { el.innerHTML = ''; clearInterval(tsTimer); return; }
@@ -1117,6 +1155,7 @@
   var zapT, lastZap = 0, pending = null;
   function zap(dir) {
     cuHide();
+    if (current && current.vod) { showOSD(); return; }
     var base = pending || current; if (!base) return;
     var list = byNum(); if (list.indexOf(base) < 0) list = currentList || all;
     if (!list.length) return;
@@ -1153,7 +1192,7 @@
 
   // ---------- favorites ----------
   function toggleFav(ch) {
-    if (!ch) return;
+    if (!ch || ch.vod) return;
     var i = favs.indexOf(ch.key);
     if (i >= 0) { favs.splice(i, 1); toast('הוסר מהמועדפים'); } else { favs.unshift(ch.key); toast('★ נוסף למועדפים'); }
     save('tv.favs', favs);
@@ -1234,11 +1273,11 @@
     updateMediaButton();
     var src = radio ? fetchRadio(code) : cached('tv.cache.pl.' + code, PLAYLIST(code), function (fresh) {
       if (settings.country !== code || mode === 'player' || isRadio()) return;
-      all = applyOrder(parseM3U(fresh)); buildRows(); renderRows(); applyFocus(); toast('רשימת הערוצים עודכנה');
+      all = applyOrder(withWorld(parseM3U(fresh), code)); buildRows(); renderRows(); applyFocus(); toast('רשימת הערוצים עודכנה');
     });
     return src.then(function (txt) {
       if (isRadio() !== radio || settings.country !== code) return;
-      all = applyOrder(radio ? parseRadio(txt) : parseM3U(txt));
+      all = applyOrder(radio ? parseRadio(txt) : withWorld(parseM3U(txt), code));
       buildRows();
       focus = { zone: 'rows', r: 0, c: 0, top: 0 };
       renderRows(); applyFocus();
@@ -1290,6 +1329,7 @@
     }
     if (a === 'tv' || a === 'radio') { switchMedia(a); return; }
     if (a === 'guide') { openGuide(); return; }
+    if (a === 'vod') { openVod(); return; }
     if (a === 'order') { setEditing(!editing); return; }
     if (a === 'reset') { resetOrder(); return; }
     if (a === 'refresh') { localStorage.removeItem((isRadio() ? 'tv.cache.radio.' : 'tv.cache.pl.') + settings.country); loadChannels(); toast('מרענן…'); }
@@ -1329,9 +1369,10 @@
 
   // ---------- back (also called by the Android wrapper) ----------
   window.tvBack = function () {
-    if (mode === 'player') { if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } exitPlayer(); return true; }
+    if (mode === 'player') { if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } if (current && current.vod) { exitVodPlayer(); return true; } exitPlayer(); return true; }
     if (mode === 'country') { closeCountries(); return true; }
     if (mode === 'guide') { closeGuide(); return true; }
+    if (mode === 'vod') { vodBack(); return true; }
     if (editing) { if (picked) { picked = null; applyFocus(); } else setEditing(false); return true; }
     if (focus.zone === 'top') { focus.zone = 'rows'; applyFocus(); return true; }
     if (focus.r > 0 || focus.c > 0) { focus.r = 0; focus.c = 0; applyFocus(); return true; }
@@ -1345,10 +1386,11 @@
   function onOK() {
     if (mode === 'country') { chooseCountry(countries[countryFocus]); return; }
     if (mode === 'guide') { guideOK(); return; }
+    if (mode === 'vod') { vodOK(); return; }
     if (mode === 'player') {
       if (plOpen()) { plOK(); return; }
       if (cuOpen()) { cuDo(CU_ACTS[cuFocus]); if (cuOpen()) cuArm(); return; }
-      if (canCatchup(current) || chProgs(current).length) cuShow(); else showOSD();
+      if (current && (current.vod || canCatchup(current) || chProgs(current).length)) cuShow(); else showOSD();
       return;
     }
     if (focus.zone === 'top') { topAction(focus.top); return; }
@@ -1380,8 +1422,8 @@
       return;
     }
     if (k === K.BACK_TIZEN || k === K.BACK_ESC || k === K.BACKSPACE) { e.preventDefault(); window.tvBack(); return; }
-    if (k >= 48 && k <= 57 && mode !== 'country' && mode !== 'guide') { digit(k - 48); return; }
-    if (k >= 96 && k <= 105 && mode !== 'country') { digit(k - 96); return; }
+    if (k >= 48 && k <= 57 && mode !== 'country' && mode !== 'guide' && mode !== 'vod') { digit(k - 48); return; }
+    if (k >= 96 && k <= 105 && mode !== 'country' && mode !== 'vod') { digit(k - 96); return; }
     if (k === K.YELLOW || k === K.F) { toggleFav(mode === 'player' ? current : focusedChannel()); return; }
     if (k === K.GREEN || k === 82 /* R */) {           // green key: TV <-> radio, from anywhere
       if (mode === 'guide') closeGuide();
@@ -1397,6 +1439,7 @@
     if ((k === K.BLUE || k === 76 /* L */) && mode === 'player') { if (ts) goLive(); return; }
     if ((k === K.REW || k === K.FF) && mode === 'player') { tsJump(k === K.REW ? -30 : 30); return; }
 
+    if (mode === 'vod') { e.preventDefault(); if ([K.LEFT, K.RIGHT, K.UP, K.DOWN, K.CH_UP, K.CH_DOWN].indexOf(k) >= 0) vodKey(k); return; }
     if (mode === 'guide') {
       e.preventDefault();
       if ([K.LEFT, K.RIGHT, K.UP, K.DOWN].indexOf(k) >= 0) guideKey(k);
@@ -1417,7 +1460,7 @@
       e.preventDefault();
       if (plOpen()) { plKey(k); return; }
       if (cuOpen() && cuKey(k)) return;
-      if ((k === K.LEFT || k === K.RIGHT) && canCatchup(current)) { queueJump(k === K.LEFT ? -30 : 30); return; }
+      if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? -30 : 30); return; }
       if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
       else if (k === K.DOWN || k === K.CH_DOWN) zap(-1);
       else showOSD();
@@ -1564,7 +1607,7 @@
       e.stopPropagation();
       var t = btn.getAttribute('data-t');
       if (t === 'full') { var ch = current || focusedChannel(); if (ch) enterPlayer(ch, currentList || rows[focus.r].items); }
-      else if (t === 'close') exitPlayer();
+      else if (t === 'close') { if (current && current.vod) exitVodPlayer(); else exitPlayer(); }
       else if (t === 'next') zap(1);
       else if (t === 'prev') zap(-1);
       else if (t === 'list') { plShow(); return; }
@@ -1898,6 +1941,198 @@
     if (past) toast(canCatchup(ch) ? 'התוכנית שודרה לפני יותר מ־12 שעות' : 'אין צפייה חוזרת בערוץ הזה – עוברים לשידור חי');
     enterPlayer(ch, all);
   }
+
+
+  // ---------- concerts & plays: Kan's free archive (unencrypted HLS), browsed and played inside the app ----------
+  var KAN = 'https://www.kan.org.il';
+  var VOD_FIXED = [
+    { t: 'תיאטרון מצולם', d: 'שידורים טלוויזיוניים של הצגות מופת מהתיאטרות הגדולים בישראל', img: '', href: '/content/archive1/projects/p-839450/' },
+    { t: 'מופע 40 שנים למחכים למשיח', d: 'שלום חנוך', img: '', href: '/content/kan/kan-11/p-955645/' }
+  ];
+  var VOD_ROWS = [
+    ['plays', '🎭 הצגות ותיאטרון', /תיאטר|הצג|מחזה|מחזמר/],
+    ['fest', '🏆 פסטיבלי זמר ואירוויזיון', /אירוויזיון|אירווזיון|פסטיבל הזמר|קדם/],
+    ['shows', '🎤 הופעות וקונצרטים', /הופע|מופע|קונצרט|חגיג|ג'אז|ג׳אז|פסטיבל|לילות|שירה בציבור|צוותא|מחווה|יום הולדת/],
+    ['more', '🎶 עוד מוזיקה מהארכיון', /./]
+  ];
+  var vodRows = [], vodR = 0, vodC = 0, vodLevel = 0, vodProg = null, vodEps = [], vodE = 0, vodBusy = false, vodFrom = null;
+  function cleanTitle(s) {
+    return (s || '').replace(/Poster Image Small[^|]*?\d+\s*[xX]\s*\d+\s*/g, '').replace(/פוסטר קטן/g, '').replace(/\.?\s*כאן ארכיון\s*\|?/g, '')
+      .replace(/^\s*\|\s*|\s*\|\s*$/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function kanUrl(h) { return !h ? '' : h.indexOf('//') === 0 ? 'https:' + h : h[0] === '/' ? KAN + h : h; }
+  function parseHtml(h) { return new DOMParser().parseFromString(h, 'text/html'); }
+  function lobbyItems(html, filter) {
+    var d = parseHtml(html), m = {}, out = [];
+    var as = d.querySelectorAll('a[href*="/content/"]');
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i], href = a.getAttribute('href').replace(KAN, ''), img = a.querySelector('img');
+      var e = m[href]; if (!e) { e = m[href] = { href: href, t: '', d: '', img: '' }; out.push(e); }
+      if (img && !e.img) { e.img = kanUrl(img.getAttribute('src') || img.getAttribute('data-src') || ''); e.t = cleanTitle(img.getAttribute('alt')); }
+      var h3 = a.querySelector('h3, h4, .title'); if (h3 && !e.d) e.d = h3.textContent.replace(/\s+/g, ' ').trim();
+    }
+    return out.filter(function (e) {
+      if (!e.img) return false;
+      if (!e.t) e.t = e.d.slice(0, 60);
+      if (!e.t) return false;
+      return !filter || filter.test(e.t + ' ' + e.d);
+    });
+  }
+  function loadVodCatalog() {
+    var c = load('tv.vod.cat', null);
+    if (c && c.rows && Date.now() - c.at < 24 * 3600e3) return Promise.resolve(c.rows);
+    return Promise.all([
+      fetchText(KAN + '/lobby/archive_music/', 30000).then(function (h) { return lobbyItems(h); }).catch(function () { return []; }),
+      fetchText(KAN + '/lobby/series/', 30000).then(function (h) { return lobbyItems(h, /תיאטר|הצג|מחזה|ג'אז|קונצרט|פסטיבל|מופע|הופע/); }).catch(function () { return []; })
+    ]).then(function (lists) {
+      var seen = {}, items = [];
+      VOD_FIXED.concat(lists[0], lists[1]).forEach(function (it) { if (!seen[it.href]) { seen[it.href] = 1; items.push(it); } });
+      var rowsOut = VOD_ROWS.map(function (r) { return { k: r[0], title: r[1], items: [] }; });
+      items.forEach(function (it) {
+        var txt = it.t + ' ' + it.d + ' ' + it.href;
+        for (var i = 0; i < VOD_ROWS.length; i++) if (VOD_ROWS[i][2].test(txt) || (VOD_ROWS[i][0] === 'fest' && /eurovision/.test(it.href))) { rowsOut[i].items.push(it); break; }
+      });
+      rowsOut = rowsOut.filter(function (r) { return r.items.length; });
+      if (rowsOut.length) save('tv.vod.cat', { at: Date.now(), rows: rowsOut });
+      return rowsOut;
+    });
+  }
+  function openVod() {
+    clearTimeout(previewT);
+    mode = 'vod'; vodLevel = 0;
+    $('vod').classList.remove('hidden'); $('vod-eps').classList.add('hidden');
+    if (vodRows.length) { renderVod(); return; }
+    $('vod-rows').innerHTML = '<div class="ve-msg">טוען את הארכיון של כאן…</div>';
+    loadVodCatalog().then(function (r) {
+      vodRows = r; vodR = 0; vodC = 0;
+      if (!r.length) { $('vod-rows').innerHTML = '<div class="ve-msg">לא הצלחתי לטעון את הארכיון של כאן. נסו שוב בעוד רגע.</div>'; return; }
+      if (mode === 'vod' && vodLevel === 0) renderVod();
+    });
+  }
+  function closeVod() { mode = 'browse'; $('vod').classList.add('hidden'); applyFocus(); }
+  function renderVod() {
+    var html = '', first = isTouch ? 0 : Math.max(0, Math.min(vodR, vodRows.length - 3));
+    for (var r = first; r < (isTouch ? vodRows.length : Math.min(vodRows.length, first + 3)); r++) {
+      var row = vodRows[r], cards = '';
+      for (var c = 0; c < row.items.length; c++) {
+        var it = row.items[c];
+        cards += '<div class="vc' + (r === vodR && c === vodC && !isTouch ? ' f' : '') + '" data-r="' + r + '" data-c="' + c + '"><div class="vi" style="background-image:url(\'' + esc(it.img) + '\')"></div><div class="vt">' + esc(it.t) + '</div></div>';
+      }
+      var shift = (!isTouch && r === vodR) ? Math.max(0, vodC - 2) * 318 : 0;
+      html += '<div class="vr"><h3>' + esc(row.title) + ' <small>' + row.items.length + '</small></h3><div class="vr-track" style="transform:translateX(' + shift + 'px)">' + cards + '</div></div>';
+    }
+    $('vod-rows').innerHTML = html;
+  }
+  function vodKey(k) {
+    if (vodLevel === 1) {
+      if (k === K.UP || k === K.CH_UP) vodE = Math.max(0, vodE - 1);
+      else if (k === K.DOWN || k === K.CH_DOWN) vodE = Math.min(vodEps.length - 1, vodE + 1);
+      renderEps(); return;
+    }
+    if (!vodRows.length) return;
+    if (k === K.LEFT) vodC = Math.min(vodRows[vodR].items.length - 1, vodC + 1);          // RTL: left = next
+    else if (k === K.RIGHT) vodC = Math.max(0, vodC - 1);
+    else if (k === K.DOWN) { vodR = Math.min(vodRows.length - 1, vodR + 1); vodC = Math.min(vodC, vodRows[vodR].items.length - 1); }
+    else if (k === K.UP) { vodR = Math.max(0, vodR - 1); vodC = Math.min(vodC, vodRows[vodR].items.length - 1); }
+    renderVod();
+  }
+  function vodOK() {
+    if (vodLevel === 1) { playEpisode(vodEps[vodE]); return; }
+    var it = vodRows[vodR] && vodRows[vodR].items[vodC]; if (it) openProgram(it);
+  }
+  function vodBack() {
+    if (vodLevel === 1) { vodLevel = 0; $('vod-eps').classList.add('hidden'); renderVod(); return; }
+    closeVod();
+  }
+  // a programme page: its seasons and episodes (or the page itself when it is a single show)
+  function programEpisodes(it) {
+    var base = it.href.replace(/\/$/, '');
+    return fetchText(KAN + it.href, 30000).then(function (html) {
+      var d = parseHtml(html), eps = [], seen = {}, seasons = [];
+      var self = /Manifest\.ism\/playlist\.m3u8/.test(html);
+      var desc = d.querySelector('meta[name="description"]'); if (desc && !it.d) it.d = desc.getAttribute('content') || '';
+      var og = d.querySelector('meta[property="og:image"]'); if (og && !it.img) { it.img = kanUrl(og.getAttribute('content')); if (vodProg === it) $('ve-img').src = it.img; }
+      function collect(doc, prefix) {
+        var as = doc.querySelectorAll('a[href]');
+        for (var i = 0; i < as.length; i++) {
+          var h = as[i].getAttribute('href').replace(KAN, '');
+          if (h.indexOf(prefix + '/') !== 0 || h === prefix + '/') continue;
+          var rest = h.slice(prefix.length + 1).replace(/\/$/, '').split('/');
+          if (/^\d+$/.test(rest[rest.length - 1])) {
+            var img = as[i].querySelector('img');
+            var t = (as[i].querySelector('h3, h4, .title') || as[i]).textContent.replace(/\s+/g, ' ').trim();
+            if (!t && img) t = cleanTitle(img.getAttribute('alt'));
+            if (!seen[h]) { seen[h] = { href: h, t: t }; eps.push(seen[h]); }
+            else if (t && (!seen[h].t || seen[h].t === 'לצפייה')) seen[h].t = t;
+          } else if (rest.length === 1 && seasons.indexOf(h) < 0) seasons.push(h);
+        }
+      }
+      collect(d, base);
+      return Promise.all(seasons.slice(0, 5).map(function (sh) {
+        return fetchText(KAN + sh, 30000).then(function (x) { collect(parseHtml(x), sh.replace(/\/$/, '')); }).catch(function () {});
+      })).then(function () {
+        eps.forEach(function (e, i) { if (!e.t || e.t === 'לצפייה') e.t = it.t + ' · ' + (i + 1); e.t = e.t.slice(0, 110); });
+        if (!eps.length && self) eps.push({ href: it.href, t: it.t });
+        return eps;
+      });
+    });
+  }
+  function openProgram(it) {
+    vodProg = it; vodLevel = 1; vodEps = []; vodE = 0;
+    $('vod-eps').classList.remove('hidden');
+    $('ve-img').src = it.img || ''; $('ve-title').textContent = it.t; $('ve-desc').textContent = it.d || '';
+    $('ve-list').innerHTML = '<div class="ve-msg">טוען…</div>';
+    programEpisodes(it).then(function (eps) {
+      if (vodProg !== it) return;
+      vodEps = eps; $('ve-desc').textContent = it.d || '';
+      if (!eps.length) { $('ve-list').innerHTML = '<div class="ve-msg">לא נמצאו פרקים לצפייה בתוכנית הזו.</div>'; return; }
+      renderEps();
+    }).catch(function () { if (vodProg === it) $('ve-list').innerHTML = '<div class="ve-msg">לא הצלחתי לטעון. נסו שוב.</div>'; });
+  }
+  function renderEps() {
+    var first = isTouch ? 0 : Math.max(0, Math.min(vodE - 3, vodEps.length - 8)), h = '';
+    for (var i = first; i < (isTouch ? vodEps.length : Math.min(vodEps.length, first + 8)); i++)
+      h += '<div class="ve-it' + (i === vodE ? ' f' : '') + '" data-i="' + i + '">▶ ' + esc(vodEps[i].t) + '</div>';
+    $('ve-list').innerHTML = h;
+  }
+  function playEpisode(ep) {
+    if (!ep || vodBusy) return;
+    vodBusy = true; toast('טוען…');
+    fetchText(KAN + ep.href, 30000).then(function (html) {
+      vodBusy = false;
+      var m = (html.match(/[^"' ]*Manifest\.ism\/playlist\.m3u8[^"' <]*/) || [])[0];
+      if (!m) { toast('לא נמצא וידאו לפרק הזה'); return; }
+      var ch = { key: 'vod:' + ep.href, name: ep.t, logo: vodProg ? vodProg.img : '', cats: [], sources: [kanUrl(m.replace(/&amp;/g, '&'))], quality: '', flags: [], num: '', vod: true, prog: vodProg ? vodProg.t : '' };
+      $('vod').classList.add('hidden');
+      vodFrom = { level: vodLevel };
+      play(ch, [ch], false);
+      mode = 'player'; document.body.classList.add('player');
+      if (isTouch) enterFullscreen();
+      showOSD();
+    }).catch(function () { vodBusy = false; toast('לא הצלחתי לטעון את הפרק'); });
+  }
+  function exitVodPlayer() {
+    cuHide(); plHide();
+    stopPlayback(); $('tsbar').innerHTML = ''; clearInterval(tsTimer); document.body.classList.remove('cu', 'ts');
+    document.body.classList.remove('player'); $('osd').classList.remove('show');
+    leaveFullscreen();
+    mode = 'vod'; $('vod').classList.remove('hidden');
+    if (vodLevel === 1) { $('vod-eps').classList.remove('hidden'); renderEps(); } else renderVod();
+  }
+  video.addEventListener('ended', function () { if (current && current.vod && mode === 'player') { toast('הסתיים'); exitVodPlayer(); } });
+  function vodSeek(sec) {
+    var d = video.duration || 0, t = Math.max(0, Math.min((d || 1e9) - 2, video.currentTime + sec));
+    video.currentTime = t; showTs();
+  }
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.floor(sec || 0)); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+  }
+  $('vod').addEventListener('click', function (e) {
+    var vc = e.target.closest && e.target.closest('.vc'), ve = e.target.closest && e.target.closest('.ve-it');
+    if (vc) { vodR = +vc.getAttribute('data-r'); vodC = +vc.getAttribute('data-c'); openProgram(vodRows[vodR].items[vodC]); }
+    else if (ve) { vodE = +ve.getAttribute('data-i'); renderEps(); playEpisode(vodEps[vodE]); }
+  });
 
   // ---------- self-update ----------
   // The installed app carries a bundled copy of this UI. Newer versions are published to GitHub Pages;

@@ -27,7 +27,7 @@ async def main():
     await pg.evaluate("document.querySelector('[data-action=order]').click()"); await pg.wait_for_timeout(300)
     print('numbers:', nums)
     want=['11 כאן 11','12 קשת 12','13 רשת 13','14 עכשיו 14','50 ONE','55 ספורט 5','99 ערוץ הכנסת','100 Some Channel']
-    ok &= nums==want
+    ok &= nums[:7]==want[:7] and want[7] in nums and all(int(x.split()[0])>300 for x in nums if 'News' in x or 'English' in x or 'Reuters' in x or 'Al Jazeera' in x)   # English news: 301+
     async def osd(): return await pg.evaluate("document.getElementById('osd-num').textContent+' '+document.getElementById('osd-title').textContent")
     for d in '55': await pg.keyboard.press(d)
     await pg.wait_for_timeout(2600); a=await osd(); print('typed 55 ->', a); ok &= a=='55 ספורט 5'
