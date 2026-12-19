@@ -906,7 +906,7 @@
       renderRows(); applyFocus();
       if (!all.length) { $('hero-title').textContent = 'אין ערוצים'; }
       resumeAfterUpdate();
-      if (!radio) { epgLoaded = 0; epg = {}; loadEpg(true); }
+      if (!radio) { epgLoaded = 0; epg = {}; loadEpg(true); } else loadRadioEpg(true);
     }).catch(function () {
       $('hero-title').textContent = 'אין חיבור';
       $('hero-sub').textContent = 'לא הצלחתי לטעון את ' + (isRadio() ? 'רשימת התחנות' : 'רשימת הערוצים') + '. בדקו את החיבור לאינטרנט ולחצו "רענון".';
@@ -944,7 +944,7 @@
       if (!settings.preview) { stopPlayback(); var ch = focusedChannel(); if (ch) setStageLogo(ch); }
     }
     if (a === 'media') { switchMedia(); return; }
-    if (a === 'guide') { if (isRadio()) { toast('אין מדריך שידורים לרדיו'); return; } openGuide(); return; }
+    if (a === 'guide') { openGuide(); return; }
     if (a === 'order') { setEditing(!editing); return; }
     if (a === 'reset') { resetOrder(); return; }
     if (a === 'refresh') { localStorage.removeItem((isRadio() ? 'tv.cache.radio.' : 'tv.cache.pl.') + settings.country); loadChannels(); toast('מרענן…'); }
@@ -1229,6 +1229,7 @@
     });
   }
   function loadEpg(force) {
+    if (isRadio()) { loadRadioEpg(force); return; }
     if (settings.country !== 'IL' || !all.length) return;
     if (!force && Date.now() - epgLoaded < 25 * 60 * 1000) return;
     epgLoaded = Date.now();
@@ -1260,9 +1261,51 @@
       withLives(items || (lc && lc.items) || []);
     });
   }
+  // radio guide: Kan publishes each station's full-day schedule on its station page (open to apps);
+  // other stations don't offer one
+  var RADIO_EPG = { kanbet: 'kan-b', kangimel: 'kan-gimel', kan88: 'kan-88', kantarbut: 'kan-tarbut',
+    kankolhamusica: 'kan-music', kanmoreshet: 'kan-moreshet', kanreka: 'kan-reka' };
+  var radioEpgAt = 0, radioEpgBusy = false;
+  function parseKanSchedule(html) {
+    var re = /liveSchedule\.push\((\{"ChannelId"[\s\S]*?\})\);\s*\n/g, m, out = [];
+    while ((m = re.exec(html))) {
+      var o; try { o = JSON.parse(m[1]); } catch (e) { continue; }
+      (o.SchedulelItems || []).forEach(function (it) {
+        var s = Date.parse(it.StartingTime), e = Date.parse(it.EndingTime); if (!(s < e)) return;
+        var t = it.ProgramName || it.EpisodeName || (e - s <= 6 * 60000 ? 'מבזק חדשות' : ''); if (!t) return;
+        var d = it.Description && it.Description !== t ? it.Description : (it.EpisodeName && it.EpisodeName !== t ? it.EpisodeName : '');
+        out.push({ t: t, s: s, e: e, d: (d || '').slice(0, 260), i: it.CoverImage ? encodeURI('https://www.kan.org.il' + it.CoverImage) : '' });
+      });
+      break;   // the first block on a station page is that station
+    }
+    return out.sort(function (a, b) { return a.s - b.s; });
+  }
+  function loadRadioEpg(force) {
+    if (!isRadio() || settings.country !== 'IL' || !all.length || radioEpgBusy) return;
+    if (!force && Date.now() - radioEpgAt < 30 * 60 * 1000) return;
+    radioEpgAt = Date.now();
+    var todo = [];
+    all.forEach(function (ch) {
+      var k = ch.key.replace(/^r\./, ''), slug = RADIO_EPG[k]; if (!slug) return;
+      var id = 'radio:' + slug; epgOf[ch.key] = id;
+      var c = load('tv.repg.' + slug, null);
+      if (c && c.items) epg[id] = c.items;
+      var last = c && c.items && c.items.length ? c.items[c.items.length - 1].e : 0;
+      if (!c || Date.now() - c.at > 3 * 3600e3 || last < Date.now() + 2 * 3600e3) todo.push(slug);
+    });
+    epgChanged();
+    radioEpgBusy = true;
+    (function next() {   // one page at a time: the pages are big, keep the TV responsive
+      var slug = todo.shift(); if (!slug) { radioEpgBusy = false; return; }
+      fetchText('https://www.kan.org.il/content/kan/' + slug + '/', 20000).then(function (html) {
+        var items = parseKanSchedule(html);
+        if (items.length) { epg['radio:' + slug] = items; save('tv.repg.' + slug, { at: Date.now(), items: items }); epgChanged(); }
+      }).catch(function () {}).then(function () { setTimeout(next, 300); });
+    })();
+  }
   // now / next for a channel
   function nowNext(ch) {
-    if (!ch || ch.radio) return null;
+    if (!ch) return null;
     var list = epg[epgOf[ch.key]]; if (!list) return null;
     var t = Date.now(), now = null, next = null;
     for (var i = 0; i < list.length; i++) {

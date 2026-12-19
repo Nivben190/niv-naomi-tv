@@ -362,7 +362,6 @@ html.touch .g-top h2{font-size:22px}
 
 /* radio: audio only — the station logo stays on the stage, with a live level meter */
 body.radio #video{display:none}
-body.radio .top-btn[data-action="guide"]{display:none}
 body.radio #stage.playing #stage-logo{opacity:.95!important;display:block!important}
 body.radio #stage.playing #stage-mono{opacity:1!important;display:flex!important}
 .media-btn{background:linear-gradient(135deg,rgba(194,51,95,.35),rgba(232,176,122,.18))}
