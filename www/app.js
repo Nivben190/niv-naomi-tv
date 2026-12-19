@@ -387,13 +387,14 @@
     var r = recent.map(byKey).filter(Boolean);
     if (f.length) rows.push({ title: '★ המועדפים שלי', items: f });
     if (r.length) rows.push({ title: 'נצפו לאחרונה', items: r.slice(0, 12) });
-    rows.push({ title: isRadio() ? 'כל התחנות' : 'כל הערוצים', items: all });
     var groups = {}, GH = isRadio() ? RGROUP_HE : GROUP_HE;
     all.forEach(function (ch) { var g = groupOf(ch); (groups[g] = groups[g] || []).push(ch); });
     groupList().forEach(function (g) {
       if (!groups[g] || groups[g].length === all.length) return;
       rows.push({ title: GH[g], items: groups[g] });
     });
+    // the full list goes last: at the top it would just repeat the first category
+    rows.push({ title: isRadio() ? 'כל התחנות' : 'כל הערוצים', items: all });
   }
 
   function cardHTML(ch) {
