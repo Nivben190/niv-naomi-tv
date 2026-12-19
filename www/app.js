@@ -48,6 +48,13 @@
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   var settings = load('tv.settings', { country: DEFAULT_COUNTRY, preview: true });
+  if (settings.media !== 'radio') settings.media = 'tv';
+  function isRadio() { return settings.media === 'radio'; }
+  // radio stations: the open Radio Browser directory (several mirrors), refreshed like the TV playlists
+  var RADIO_HOSTS = ['de2.api.radio-browser.info', 'fi1.api.radio-browser.info', 'de1.api.radio-browser.info'];
+  var RADIO_API = function (code, host) {
+    return 'https://' + host + '/json/stations/bycountrycodeexact/' + code + '?hidebroken=true&order=votes&reverse=true&limit=400';
+  };
   var favs = load('tv.favs', []);       // channel keys
   var recent = load('tv.recent', []);   // channel keys, newest first
 
@@ -97,6 +104,7 @@
     if (num) return ((w[0] || '').charAt(0) + num[0]).toUpperCase().slice(0, 4);
     return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
   }
+  function monoOf(ch) { return ch.mono || initials(ch.name); }
   function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
   var toastT;
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2200); }
@@ -222,6 +230,7 @@
     [/news|חדשות|i24/i, 'news']
   ];
   function groupOf(ch) {
+    if (ch.group) return ch.group;
     if (GROUP_FIX[ch.key]) return GROUP_FIX[ch.key];
     if (ch.cats.indexOf('sports') >= 0 || SPORT_NAME.test(ch.orig || ch.name)) return 'sports';
     for (var i = 0; i < CAT_PRIORITY.length; i++) if (ch.cats.indexOf(CAT_PRIORITY[i]) >= 0 && CAT_PRIORITY[i] !== 'general') return GROUP_OF_CAT[CAT_PRIORITY[i]];
@@ -235,7 +244,12 @@
   // channels from one family ("FreeTV Movies X", "i24NEWS Y", "5Gold") sort next to each other
   function family(ch) { return (ch.orig || ch.name).toLowerCase().replace(/^(\d+)\D.*/, '$1').split(/\s+/)[0]; }
   function defaultOrder(list, code) {
-    var top = TOP_CHANNELS[code] || [];
+    var top = TOP_CHANNELS[code] || [], GL = groupList();
+    if (isRadio()) return list.slice().sort(function (a, b) {   // radio: group, then known stations, then most popular
+      var ga = GL.indexOf(groupOf(a)), gb = GL.indexOf(groupOf(b));
+      if (ga !== gb) return ga - gb;
+      return (a.rank - b.rank) || (b.pop - a.pop) || a.name.localeCompare(b.name);
+    });
     return list.slice().sort(function (a, b) {
       var ga = GROUPS.indexOf(groupOf(a)), gb = GROUPS.indexOf(groupOf(b));
       if (ga !== gb) return ga - gb;
@@ -247,7 +261,7 @@
   }
   function applyOrder(list) {
     var ordered = defaultOrder(list, settings.country);
-    var saved = load('tv.order.' + settings.country, null);
+    var saved = load(orderKey(), null);
     if (saved && saved.length) {
       var pos = {}; saved.forEach(function (k, i) { pos[k] = i; });
       var known = ordered.filter(function (c) { return c.key in pos; }).sort(function (a, b) { return pos[a.key] - pos[b.key]; });
@@ -257,7 +271,112 @@
     ordered.forEach(function (c, i) { c.num = i + 1; });
     return ordered;
   }
-  function saveOrder() { save('tv.order.' + settings.country, all.map(function (c) { return c.key; })); }
+  function orderKey() { return 'tv.order.' + (isRadio() ? 'radio.' : '') + settings.country; }
+  function saveOrder() { save(orderKey(), all.map(function (c) { return c.key; })); }
+
+  // ---------- radio ----------
+  var RGROUPS = ['main', 'news', 'regional', 'hits', 'mizrahi', 'rock', 'electronic', 'classical', 'music', 'kids', 'religious', 'world', 'other'];
+  var RGROUP_HE = { main: 'תחנות מרכזיות', news: 'חדשות ודיבור', regional: 'תחנות אזוריות', hits: 'להיטים ופופ', mizrahi: 'מזרחית וים תיכונית',
+    rock: 'רוק ובלוז', electronic: 'אלקטרוני ודאנס', classical: "קלאסית וג'אז", music: 'עוד מוזיקה', kids: 'ילדים', religious: 'דת ומסורת',
+    world: 'שפות אחרות', other: 'עוד תחנות' };
+  function groupList() { return isRadio() ? RGROUPS : GROUPS; }
+  // well-known Israeli stations: one card each (the directory lists many copies), Hebrew name, fixed place
+  var KNOWN_RADIO = [
+    ['kanbet', 'כאן ב', 'כאן ב', 'main', /kan.?(reshet.?)?bet|reshet.?bet|kan_bet|kan_reshet_bet|כאן ב(?![א-ת])|רשת ב/i],
+    ['glz', 'גלצ', 'גלי צה״ל', 'main', /galei.?(zahal|tsahal|tzahal)|glz_mp3|(^|[^ג])גלצ|גלי צה/i],
+    ['glglz', 'גלגלצ', 'גלגלצ', 'main', /glglz|galgalatz|galgalaz|גלגלצ/i],
+    ['kangimel', 'כאן ג', 'כאן גימל', 'main', /gimm?el|גימל/i],
+    ['kan88', '88', 'כאן 88', 'main', /kan.?88|kan_88|^88 ?fm/i],
+    ['103fm', '103FM', '103FM', 'main', /103 ?fm/i],
+    ['eco99', 'eco99', 'eco99fm', 'main', /eco.?99|99fm_aac/i],
+    ['tlv102', '102FM', 'רדיו תל אביב 102FM', 'main', /102 ?fm|102fm|tel aviv 102/i],
+    ['radios100', '100FM', 'רדיוס 100FM', 'main', /Radios_100FM|^radios 100 ?fm( רדיוס)?$/i],
+    ['kantarbut', 'תרבות', 'כאן תרבות', 'classical', /kan.?tarbut|kan_tarbut|כאן תרבות/i],
+    ['kankolhamusica', 'קוה״מ', 'כאן קול המוסיקה', 'classical', /kol.?ha.?musi[ck]a|kan_kol|קול המוסיקה/i],
+    ['kanmoreshet', 'מורשת', 'כאן מורשת', 'religious', /moreshet|מורשת/i],
+    ['kanreka', 'רקע', 'כאן רקע', 'world', /kan.?reka|רקע/i],
+    ['makan', 'مكان', 'מכאן', 'world', /makan|مكان/i],
+    ['nostalgia963', '96.3', 'רדיוס נוסטלגי 96.3', 'hits', /nostalgi|96\.3|נוסטלגי/i],
+    ['galeiisrael', '94FM', 'גלי ישראל', 'regional', /galei.?israel|גלי ישראל/i],
+    ['kolrega', 'קול רגע', 'קול רגע', 'regional', /kol.?rega|קול רגע/i],
+    ['haifa', '107.5', 'רדיו חיפה', 'regional', /radio.?haifa|רדיו חיפה|radiohaifa/i],
+    ['darom', 'דרום', 'רדיו דרום', 'regional', /darom|רדיו דרום/i],
+    ['jerusalem101', '101FM', 'רדיו ירושלים 101', 'regional', /radio.?jerusalem|רדיו ירושלים|jerusalem 101/i],
+    ['tsafon', '104.5', 'רדיו צפון 104.5', 'regional', /tsafon|tzafon|104\.5|רדיו צפון/i],
+    ['levhamedina', 'לב', 'רדיו לב המדינה', 'regional', /lev.?ha.?medina|לב המדינה/i],
+    ['kolbarama', 'ברמה', 'קול ברמה', 'religious', /barama|ברמה/i],
+    ['kolchai', 'קול חי', 'קול חי', 'religious', /kol.?c?hai|קול חי/i]
+  ];
+  var R_RULES = [
+    [/religio|torah|jewish|chassid|hasid|חסיד|דתי|תורה|breslev|ברסלב|kabbal|christian|church|gospel|quran|islam|קודש/i, 'religious'],
+    [/kids|children|ילדים/i, 'kids'],
+    [/mizrah|oriental|מזרחי|ים תיכוני|greek|turk|arabesk/i, 'mizrahi'],
+    [/rock|blues|metal|punk|grunge|רוק/i, 'rock'],
+    [/trance|edm|electro|house|techno|dance|psy|chill|lounge|ambient|drum|bass/i, 'electronic'],
+    [/classical|jazz|קלאסי|ג'אז|opera|symphon/i, 'classical'],
+    [/news|talk|current|politic|speech|חדשות|אקטואליה|דיבור/i, 'news'],
+    [/pop|hits|top ?40|[6-9]0s|oldies|nostalg|retro|להיטים|kpop|k-pop/i, 'hits']
+  ];
+  var R_TAG_HE = { news: 'חדשות', talk: 'דיבור', music: 'מוזיקה', pop: 'פופ', rock: 'רוק', jazz: "ג'אז", classical: 'קלאסית',
+    oriental: 'מזרחית', hits: 'להיטים', religious: 'דת', electronic: 'אלקטרוני', trance: 'טראנס', blues: 'בלוז', reggae: 'רגאיי',
+    oldies: 'נוסטלגיה', 'top 40': 'טופ 40', culture: 'תרבות', sport: 'ספורט', sports: 'ספורט', kids: 'ילדים', arabic: 'ערבית', russian: 'רוסית' };
+  function parseRadio(text) {
+    var list = []; try { list = JSON.parse(text); } catch (e) { return []; }
+    var map = {}, order = [];
+    list.forEach(function (st) {
+      var url = st.url_resolved || st.url; if (!url || st.lastcheckok === 0) return;
+      var name = (st.name || '').replace(/^#\s*/, '').replace(/\s+/g, ' ').trim(); if (!name) return;
+      var dig = /radios-audio\/100([a-z][a-z0-9]+)\//i.exec(url);                  // 100FM's digital channels share one name
+      if (dig && /^radios 100 ?fm$/i.test(name)) name = '100FM ' + dig[1].charAt(0).toUpperCase() + dig[1].slice(1);
+      var hay = name + ' ' + url, known = null, rank = 999;
+      for (var i = 0; i < KNOWN_RADIO.length; i++) if (KNOWN_RADIO[i][4].test(hay)) { known = KNOWN_RADIO[i]; rank = i; break; }
+      if (settings.country !== 'IL') { known = null; rank = 999; }
+      var key = 'r.' + (known ? known[0] : name.toLowerCase().replace(/[^a-z0-9\u0590-\u05ff\u0600-\u06ff\u0400-\u04ff]+/g, ''));
+      var tags = (st.tags || '').toLowerCase().split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+      var c = map[key];
+      if (!c) {
+        c = map[key] = { key: key, name: known ? known[2] : name, mono: known ? known[1] : (name.length <= 6 ? name : ''), logo: '', cats: [], sources: [], srcRank: [], quality: '', flags: [],
+          rank: rank, pop: 0, tags: [], lang: (st.languagecodes || '').toLowerCase(), group: known ? known[3] : null, radio: true };
+        order.push(key);
+      }
+      c.pop += (st.votes || 0) + 10 * (st.clickcount || 0);
+      tags.forEach(function (t) { if (c.tags.indexOf(t) < 0) c.tags.push(t); });
+      if (!c.lang && st.languagecodes) c.lang = st.languagecodes.toLowerCase();
+      var fav = st.favicon || '';
+      if (fav && /\.(png|jpe?g|svg|webp|gif|ico)(\?|$)|gstatic|imgur|cloudfront/i.test(fav) && (!c.logo || (/^http:/.test(c.logo) && /^https:/.test(fav)))) c.logo = fav;
+      if (c.sources.indexOf(url) < 0) {
+        // fastest, most reliable first: https before http, direct audio before HLS, better bitrate first
+        c.sources.push(url);
+        c.srcRank.push((/^https:/.test(url) ? 0 : 100) + ((st.hls || /\.m3u8/i.test(url)) ? 10 : 0) - Math.min(9, Math.round((st.bitrate || 0) / 40)));
+        if ((st.bitrate || 0) > (parseInt(c.quality, 10) || 0)) c.quality = st.bitrate + 'kbps';
+      }
+    });
+    return order.map(function (k) {
+      var c = map[k];
+      var idx = c.sources.map(function (_, i) { return i; }).sort(function (a, b) { return (c.srcRank[a] - c.srcRank[b]) || (a - b); });
+      c.sources = idx.map(function (i) { return c.sources[i]; });
+      var hay = c.name + ' ' + c.tags.join(' ');
+      if (!c.group) {
+        var foreign = c.lang && !/\b(he|en)\b/.test(c.lang) && /\b(ar|ru|am|fr|es|uk|yi|ro|fa)\b/.test(c.lang);
+        if (foreign || /arab|عرب|russian|русск|amhar/i.test(hay)) c.group = 'world';
+        for (var r = 0; !c.group && r < R_RULES.length; r++) if (R_RULES[r][0].test(hay)) c.group = R_RULES[r][1];
+        if (!c.group) c.group = c.tags.length ? 'music' : 'other';
+      }
+      c.cats = c.tags.map(function (t) { return R_TAG_HE[t]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).slice(0, 3);
+      if (!c.cats.length) c.cats = [RGROUP_HE[c.group]];
+      return c;
+    });
+  }
+  function fetchRadio(code) {
+    var key = 'tv.cache.radio.' + code, c = load(key, null), i = 0;
+    function attempt() {
+      return fetchText(RADIO_API(code, RADIO_HOSTS[i]), 12000).catch(function (e) { if (++i < RADIO_HOSTS.length) return attempt(); throw e; });
+    }
+    var p = attempt().then(function (txt) { save(key, { t: txt, at: Date.now() }); return txt; });
+    // cached list shows at once; a fresh one is used next time (radio lists change slowly)
+    if (c) { p.catch(function () {}); return Promise.resolve(c.t); }
+    return p;
+  }
 
   // ---------- rows ----------
   function byKey(k) { for (var i = 0; i < all.length; i++) if (all[i].key === k) return all[i]; return null; }
@@ -267,19 +386,19 @@
     var r = recent.map(byKey).filter(Boolean);
     if (f.length) rows.push({ title: '★ המועדפים שלי', items: f });
     if (r.length) rows.push({ title: 'נצפו לאחרונה', items: r.slice(0, 12) });
-    rows.push({ title: 'כל הערוצים', items: all });
-    var groups = {};
+    rows.push({ title: isRadio() ? 'כל התחנות' : 'כל הערוצים', items: all });
+    var groups = {}, GH = isRadio() ? RGROUP_HE : GROUP_HE;
     all.forEach(function (ch) { var g = groupOf(ch); (groups[g] = groups[g] || []).push(ch); });
-    GROUPS.forEach(function (g) {
+    groupList().forEach(function (g) {
       if (!groups[g] || groups[g].length === all.length) return;
-      rows.push({ title: GROUP_HE[g], items: groups[g] });
+      rows.push({ title: GH[g], items: groups[g] });
     });
   }
 
   function cardHTML(ch) {
     var logo = ch.logo
-      ? '<img loading="lazy" src="' + esc(ch.logo) + '" onerror="this.parentNode.innerHTML=\'<span class=mono>' + esc(initials(ch.name)) + '</span>\'">'
-      : '<span class="mono' + (initials(ch.name).length > 3 ? ' sm' : '') + '">' + esc(initials(ch.name)) + '</span>';
+      ? '<img loading="lazy" src="' + esc(ch.logo) + '" onerror="this.parentNode.innerHTML=\'<span class=mono>' + esc(monoOf(ch)) + '</span>\'">'
+      : '<span class="mono' + (monoOf(ch).length > 3 ? ' sm' : '') + '">' + esc(monoOf(ch)) + '</span>';
     var cls = 'card' + (favs.indexOf(ch.key) >= 0 ? ' is-fav' : '') + (dead[ch.key] ? ' dead' : '') + (current && current.key === ch.key ? ' playing-now' : '') + (picked === ch ? ' picked' : '');
     var bg = ch.logo ? '' : ' style="background:linear-gradient(135deg,hsl(' + hue(ch.name) + ',55%,32%),hsl(' + (hue(ch.name) + 40) % 360 + ',60%,18%))"';
     return '<div class="' + cls + '" data-k="' + esc(ch.key) + '"' + bg + '><span class="num">' + ch.num + '</span><span class="star">★</span><div class="logo">' + logo + '</div><div class="name">' + esc(ch.name) + '</div>' + cardEpg(ch) + '</div>';
@@ -338,7 +457,7 @@
   function showHero(ch) {
     if (!ch) return;
     $('hero-title').textContent = ch.name;
-    $('hero-num').textContent = 'ערוץ ' + ch.num;
+    $('hero-num').textContent = (ch.radio ? 'תחנה ' : 'ערוץ ') + ch.num;
     var tags = ch.cats.map(function (c) { return '<span class="tag">' + esc(CAT_HE[c] || c) + '</span>'; });
     if (ch.quality) tags.push('<span class="tag">' + ch.quality + '</span>');
     if (favs.indexOf(ch.key) >= 0) tags.push('<span class="tag fav">★ מועדף</span>');
@@ -363,9 +482,9 @@
     var img = $('stage-logo'), mono = $('stage-mono');
     stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
     if (ch.logo) { img.src = ch.logo; img.style.display = ''; mono.textContent = ''; }
-    else { img.style.display = 'none'; mono.textContent = initials(ch.name); }
-    mono.style.fontSize = initials(ch.name).length > 3 ? '120px' : '';
-    img.onerror = function () { img.style.display = 'none'; mono.textContent = initials(ch.name); };
+    else { img.style.display = 'none'; mono.textContent = monoOf(ch); }
+    mono.style.fontSize = monoOf(ch).length > 3 ? '120px' : '';
+    img.onerror = function () { img.style.display = 'none'; mono.textContent = monoOf(ch); };
     stage.classList.remove('playing');
   }
 
@@ -476,7 +595,7 @@
   function warm(ch, deep) {
     if (!ch) return;
     var u = sourcesFor(ch)[0];
-    if (!u || warming[u] || (!deep && finalUrl(u))) return;
+    if (!u || !isM3U8(u) || warming[u] || (!deep && finalUrl(u))) return;   // endless radio streams can't be pre-fetched
     if (deep && Date.now() - (lastDeep[u] || 0) < 5000) return;   // at most once per 5s per channel
     if (deep) lastDeep[u] = Date.now();
     warming[u] = 1;
@@ -530,7 +649,7 @@
     order = sourcesFor(ch); srcPos = 0;
     video.muted = !!preview;
     // Samsung drops the picture when the stream changes: show the new channel's logo at once instead of a black screen
-    if (hadFrame && !isTizen) { video.classList.add('switching'); }   // keep last frame, dimmed
+    if (hadFrame && !isTizen && !ch.radio) { video.classList.add('switching'); }   // keep last frame, dimmed
     else setStageLogo(ch);
     markPlaying();
     trySource();
@@ -771,24 +890,47 @@
     stopPlayback(); dead = {};
     $('hero-title').textContent = 'טוען ערוצים…'; $('hero-tags').innerHTML = ''; $('hero-sub').textContent = '';
     rowsEl.innerHTML = '';
-    var code = settings.country;
-    return cached('tv.cache.pl.' + code, PLAYLIST(code), function (fresh) {
-      if (settings.country !== code || mode === 'player') return;
+    var code = settings.country, radio = isRadio();
+    document.body.classList.toggle('radio', radio);
+    updateMediaButton();
+    var src = radio ? fetchRadio(code) : cached('tv.cache.pl.' + code, PLAYLIST(code), function (fresh) {
+      if (settings.country !== code || mode === 'player' || isRadio()) return;
       all = applyOrder(parseM3U(fresh)); buildRows(); renderRows(); applyFocus(); toast('רשימת הערוצים עודכנה');
-    }).then(function (txt) {
-      all = applyOrder(parseM3U(txt));
+    });
+    return src.then(function (txt) {
+      if (isRadio() !== radio || settings.country !== code) return;
+      all = applyOrder(radio ? parseRadio(txt) : parseM3U(txt));
       buildRows();
       focus = { zone: 'rows', r: 0, c: 0, top: 0 };
       renderRows(); applyFocus();
       if (!all.length) { $('hero-title').textContent = 'אין ערוצים'; }
       resumeAfterUpdate();
-      epgLoaded = 0; epg = {}; loadEpg(true);
+      if (!radio) { epgLoaded = 0; epg = {}; loadEpg(true); }
     }).catch(function () {
       $('hero-title').textContent = 'אין חיבור';
-      $('hero-sub').textContent = 'לא הצלחתי לטעון את רשימת הערוצים. בדקו את החיבור לאינטרנט ולחצו "רענון".';
+      $('hero-sub').textContent = 'לא הצלחתי לטעון את ' + (isRadio() ? 'רשימת התחנות' : 'רשימת הערוצים') + '. בדקו את החיבור לאינטרנט ולחצו "רענון".';
       all = []; rows = []; renderRows();
-      focus = { zone: 'top', r: 0, c: 0, top: 2 }; applyFocus();
+      focus = { zone: 'top', r: 0, c: 0, top: topIndex('refresh') }; applyFocus();
     });
+  }
+
+  // ---------- TV / radio ----------
+  function topIndex(action) {
+    var b = document.querySelectorAll('.top-btn');
+    for (var i = 0; i < b.length; i++) if (b[i].getAttribute('data-action') === action) return i;
+    return 0;
+  }
+  function updateMediaButton() {
+    var r = isRadio();
+    $('media-icon').textContent = r ? '📺' : '📻';
+    $('media-label').textContent = r ? 'טלוויזיה' : 'רדיו';
+  }
+  function switchMedia() {
+    if (editing) setEditing(false);
+    settings.media = isRadio() ? 'tv' : 'radio'; save('tv.settings', settings);
+    stopPlayback(); picked = null;
+    toast(isRadio() ? '📻 רדיו' : '📺 טלוויזיה');
+    loadChannels().then(function () { focus = { zone: 'rows', r: allRowIndex(), c: 0, top: 0 }; if (rows.length) applyFocus(); });
   }
 
   // ---------- top actions ----------
@@ -800,10 +942,11 @@
       $('preview-label').textContent = 'תצוגה מקדימה: ' + (settings.preview ? 'פועלת' : 'כבויה');
       if (!settings.preview) { stopPlayback(); var ch = focusedChannel(); if (ch) setStageLogo(ch); }
     }
-    if (a === 'guide') { openGuide(); return; }
+    if (a === 'media') { switchMedia(); return; }
+    if (a === 'guide') { if (isRadio()) { toast('אין מדריך שידורים לרדיו'); return; } openGuide(); return; }
     if (a === 'order') { setEditing(!editing); return; }
     if (a === 'reset') { resetOrder(); return; }
-    if (a === 'refresh') { localStorage.removeItem('tv.cache.pl.' + settings.country); loadChannels(); toast('מרענן…'); }
+    if (a === 'refresh') { localStorage.removeItem((isRadio() ? 'tv.cache.radio.' : 'tv.cache.pl.') + settings.country); loadChannels(); toast('מרענן…'); }
   }
   $('preview-label').textContent = 'תצוגה מקדימה: ' + (settings.preview ? 'פועלת' : 'כבויה');
 
@@ -833,7 +976,7 @@
     rendered = {}; renderRows(); applyFocus();
   }
   function resetOrder() {
-    try { localStorage.removeItem('tv.order.' + settings.country); } catch (e) {}
+    try { localStorage.removeItem(orderKey()); } catch (e) {}
     all = applyOrder(all); buildRows(); focus = { zone: 'rows', r: allRowIndex(), c: 0, top: 0 };
     rendered = {}; renderRows(); applyFocus(); toast('הסדר חזר לברירת המחדל');
   }
@@ -1118,7 +1261,8 @@
   }
   // now / next for a channel
   function nowNext(ch) {
-    var list = ch && epg[epgOf[ch.key]]; if (!list) return null;
+    if (!ch || ch.radio) return null;
+    var list = epg[epgOf[ch.key]]; if (!list) return null;
     var t = Date.now(), now = null, next = null;
     for (var i = 0; i < list.length; i++) {
       if (list[i].s <= t && list[i].e > t) { now = list[i]; next = list[i + 1] || null; break; }
@@ -1191,7 +1335,7 @@
           (live ? '<small>' + esc(ch.name) + (ch.quality ? ' <u>' + ch.quality + '</u>' : '') + ' · ' + hhmm(p.s) + '</small>' : '<small>' + hhmm(p.s) + '</small>') +
           '<b>' + esc(p.t) + '</b></div>';
       }
-      var tile = ch.logo ? '<img src="' + esc(ch.logo) + '" onerror="this.outerHTML=\'<i>' + esc(initials(ch.name)) + '</i>\'">' : '<i>' + esc(initials(ch.name)) + '</i>';
+      var tile = ch.logo ? '<img src="' + esc(ch.logo) + '" onerror="this.outerHTML=\'<i>' + esc(monoOf(ch)) + '</i>\'">' : '<i>' + esc(monoOf(ch)) + '</i>';
       body += '<div class="g-row' + (r === gRow ? ' on' : '') + '" data-r="' + r + '"><div class="g-ch" style="width:' + chW + 'px">' +
         '<div class="g-tile" style="background:hsl(' + h + ',55%,' + (r === gRow ? '46%' : '30%') + ')">' + tile + '</div>' +
         '<div class="g-chtext"><span class="g-num">' + ch.num + '</span><span class="g-name">' + esc(ch.name) + '</span></div></div>' +
