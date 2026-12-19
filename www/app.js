@@ -1665,7 +1665,9 @@
   // for live concerts, plays and festivals — are added straight from FreeTV's own channel list (same open streams)
   var FTV_STREAM = 'https://r.il.cdn-redge.media/livehls/oil/freetv/live/';
   var FTV_CAT = { 'מוסיקלי': 'music', 'ילדים': 'kids', 'טבע': 'documentary', 'פעולה': 'movies', 'קומדיה': 'entertainment',
-    'דרמה': 'entertainment', 'מתח': 'movies', 'טלנובלה': 'entertainment' };
+    'דרמה': 'entertainment', 'מתח': 'movies', 'טלנובלה': 'entertainment',
+    'חדשות': 'news', news: 'news', sport: 'sports', sports: 'sports', 'ספורט': 'sports', kids: 'kids', music: 'music', nature: 'documentary',
+    movies: 'movies', series: 'entertainment', entertainment: 'entertainment', lifestyle: 'lifestyle', food: 'lifestyle', religion: 'religious' };
   var FTV_SAME = { 'baby': 81, 'sport 5 4k': 60, 'חינוכית': 80, 'מכאן': 33, 'ערוץ 9': 9, 'ערוץ 13': 13, 'ערוץ 11': 11, 'ערוץ 12': 12, 'ערוץ 14': 14, 'i24 עברית': 15, 'ערוץ הכנסת': 99 };
   function addFreeTvExtras(lives) {
     if (isRadio() || settings.country !== 'IL' || !lives || !lives.length || !all.length) return;
@@ -1709,7 +1711,7 @@
     if (settings.country !== 'IL' || !all.length) return;
     if (!force && Date.now() - epgLoaded < 25 * 60 * 1000) return;
     epgLoaded = Date.now();
-    var lc = load('tv.epg.lives', null);
+    var lc = load('tv.epg.lives2', null);
     var withLives = function (lives) {
       addFreeTvExtras(lives);
       epgMatch(lives);
@@ -1736,9 +1738,9 @@
       var items = j && j.items ? j.items.map(function (l) {
         var lg = l.images && ((l.images['1x1'] && l.images['1x1'][0]) || (l.images['16x9'] && l.images['16x9'][0]));
         return { id: l.id, slides: l.slides, t: l.title, logo: lg ? lg.url : '', created: l.createdAt || l.since || '',
-          cat: l.mainCategory && l.mainCategory.name || '', radio: !!l.radio };
+          cat: l.mainCategory && (l.mainCategory.name || l.mainCategory.slug) || '', radio: !!l.radio };
       }) : null;
-      if (items) save('tv.epg.lives', { at: Date.now(), items: items });
+      if (items) save('tv.epg.lives2', { at: Date.now(), items: items });
       withLives(items || (lc && lc.items) || []);
     });
   }
