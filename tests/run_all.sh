@@ -17,6 +17,8 @@ run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 or
 build 1000
 run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| toast: האפליקציה עודכנה" python3 update2.py
 run "All: one start is enough to update"                  "fresh start with an update online: UPDATED-2000 2000" python3 update2.py
+run "All: update while open never cuts the channel"       "watching 15s after update: version 1000, player True, video moving True" python3 update3.py
+run "All: update applied back on the list, same spot"       "back to list: version 2000, same channel focused True" python3 update3.py
 build 9999999999
 run "TV: yes channel numbers, typing 55, up = higher number, instant radio switch" "NUMBERS PASS" python3 numbers_test.py
 run "TV: catch-up — start over, rewind, live, pause live, replay from guide" "CATCHUP PASS" python3 catchup_test.py

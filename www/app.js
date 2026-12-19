@@ -943,6 +943,7 @@
     var idx = rows[focus.r].items.findIndex ? rows[focus.r].items.findIndex(function (c) { return c.key === key; }) : -1;
     if (idx >= 0) focus.c = idx;
     applyFocus();
+    if (window.tvUpdateReady && window.tvUpdateReady()) setTimeout(window.tvApplyUpdate, 300);   // back on the list: a waiting update goes in now
   }
   var osdT;
   function showOSD(ch, quiet) {
@@ -2338,6 +2339,8 @@
       localStorage.setItem('tv.justUpdated', '1');
       if (mode === 'player' && current) localStorage.setItem('tv.resume', JSON.stringify({ k: current.key, t: Date.now() }));
       if (isRadio()) localStorage.setItem('tv.resumeMedia', '"radio"');
+      var fc = focusedChannel();   // come back to the same spot in the list, so the switch goes unnoticed
+      localStorage.setItem('tv.resumeFocus', JSON.stringify({ z: focus.zone, title: rows[focus.r] && rows[focus.r].title, k: fc && fc.key, top: focus.top, t: Date.now() }));
     } catch (e) {}
     location.reload();
   }
@@ -2347,16 +2350,26 @@
     var mine = window.APP_V || 0, last = +(localStorage.getItem('tv.lastRunV') || 0);
     try { localStorage.setItem('tv.lastRunV', String(mine)); localStorage.removeItem('tv.justUpdated'); } catch (e) {}
     if (last && mine > last) toast('האפליקציה עודכנה לגרסה ' + verText());
+    var f = null; try { f = JSON.parse(localStorage.getItem('tv.resumeFocus') || 'null'); localStorage.removeItem('tv.resumeFocus'); } catch (e) {}
+    if (f && Date.now() - f.t < 5 * 60 * 1000) {
+      if (f.z === 'top') { focus = { zone: 'top', r: 0, c: 0, top: f.top || 0 }; applyFocus(); }
+      else for (var ri = 0; ri < rows.length; ri++) if (rows[ri].title === f.title) {
+        var ci = rows[ri].items.findIndex(function (c) { return c.key === f.k; });
+        focus = { zone: 'rows', r: ri, c: ci >= 0 ? ci : 0, top: 0 }; applyFocus(); break;
+      }
+    }
     if (!r || Date.now() - r.t > 5 * 60 * 1000) return;
     for (var i = 0; i < all.length; i++) if (all[i].key === r.k) { enterPlayer(all[i], all); return; }
   }
   function verText() { var v = window.APP_VER; return v && v.indexOf('__') < 0 ? v : ''; }
   try { var vf = document.getElementById('ver'); if (vf && verText()) vf.textContent = 'v' + verText(); } catch (e) {}
-  window.tvCheckUpdate = checkUpdate;
+  window.tvCheckUpdate = function () { lastCheck = 0; checkUpdate(); };
+  window.tvUpdateReady = function () { return updateReady; };
+  window.tvApplyUpdate = function () { if (mode === 'browse') applyUpdate(); };
   window.tvResume = function () { resumedAt = Date.now(); cameBack = true; if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
   setTimeout(checkUpdate, 300);          // right away: an update found in the first seconds is switched to at once (see resumedAt)
-  setInterval(checkUpdate, 30 * 60 * 1000);
-  setInterval(function () { if (updateReady && mode === 'browse' && Date.now() - lastInput > 60000) applyUpdate(); }, 15000);
+  setInterval(function () { lastCheck = 0; checkUpdate(); }, 3 * 60 * 1000);   // tiny file, so check often
+  setInterval(function () { if (updateReady && mode === 'browse' && Date.now() - lastInput > 10000) applyUpdate(); }, 2000);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
     resumedAt = Date.now(); cameBack = true;
