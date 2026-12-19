@@ -16,6 +16,7 @@ run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD
 run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 order.py
 build 1000
 run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| toast: האפליקציה עודכנה" python3 update2.py
+run "All: one start is enough to update"                  "fresh start with an update online: UPDATED-2000 2000" python3 update2.py
 build 9999999999
 run "TV: yes channel numbers, typing 55, up = higher number, instant radio switch" "NUMBERS PASS" python3 numbers_test.py
 run "TV: catch-up — start over, rewind, live, pause live, replay from guide" "CATCHUP PASS" python3 catchup_test.py

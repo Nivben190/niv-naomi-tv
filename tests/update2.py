@@ -7,11 +7,12 @@ async def main():
   async with async_playwright() as p:
     b=await launch(p); pg=await (await b.new_context(viewport={'width':1600,'height':900})).new_page()
     errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pub={'v':1000}
     async def route(r):
       u=r.request.url
       if 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=m3u,headers={'access-control-allow-origin':'*'})
       elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
-      elif 'hilajamal.github.io/live-tv/version.json' in u: await r.fulfill(body='{"v":2000}',headers={'access-control-allow-origin':'*'})
+      elif 'hilajamal.github.io/live-tv/version.json' in u: await r.fulfill(body='{"v":%d}'%pub['v'],headers={'access-control-allow-origin':'*'})
       elif 'hilajamal.github.io/live-tv/bundle.html' in u: await r.fulfill(body=newb,headers={'access-control-allow-origin':'*','content-type':'text/html'})
       elif '127.0.0.1' in u: await r.continue_()
       else: await r.abort()
@@ -20,11 +21,26 @@ async def main():
     print('boot 1:', await pg.title(), await pg.evaluate('window.APP_V'))
     print('order:', await pg.evaluate("()=>[...document.querySelectorAll('.all-row .card .name')].map(e=>e.textContent)"))
     print('rows:', await pg.evaluate("()=>[...document.querySelectorAll('.row-title')].map(e=>e.firstChild.textContent.trim())"))
+    pub['v']=2000                     # a new version is published while the app is open
     await pg.wait_for_timeout(3000)   # automatic check after 3s
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1200)
     print('player:', await pg.evaluate("document.body.classList.contains('player')"))
     await pg.evaluate('window.tvResume()'); await pg.wait_for_timeout(2500)   # app comes back to the screen
     print('boot 2:', await pg.title(), await pg.evaluate('window.APP_V'), '| player resumed:', await pg.evaluate("document.body.classList.contains('player')"), '| toast:', await pg.evaluate("document.getElementById('toast').textContent"))
+    # starting the app when a new version is already online: it opens straight in the new version (one entry is enough)
+    ctx2=await b.new_context(viewport={'width':1600,'height':900}); pg2=await ctx2.new_page(); await pg2.route('**/*',route)
+    t0=asyncio.get_event_loop().time()
+    await pg2.goto('http://127.0.0.1:8099/app/index.html'); await pg2.wait_for_timeout(2500)
+    print('fresh start with an update online:', await pg2.title(), await pg2.evaluate('window.APP_V'))
+    # and offline (no answer from GitHub): starts as usual, quickly
+    pub['v']=0
+    async def dead(r):
+      if 'hilajamal.github.io' in r.request.url: await asyncio.sleep(5); await r.abort()
+      else: await route(r)
+    ctx3=await b.new_context(viewport={'width':1600,'height':900}); pg3=await ctx3.new_page(); await pg3.route('**/*',dead)
+    t0=asyncio.get_event_loop().time()
+    await pg3.goto('http://127.0.0.1:8099/app/index.html'); await pg3.wait_for_selector('.card',timeout=15000)
+    print('offline start: %s in %.1fs' % (await pg3.title(), asyncio.get_event_loop().time()-t0))
     print('errors:', errs)
     await b.close()
 asyncio.run(main())

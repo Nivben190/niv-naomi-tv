@@ -2312,7 +2312,7 @@
   var updateReady = false;
   // the app updates itself: check on start and whenever it comes back to the screen, then switch to the new
   // version at the next quiet moment (coming back to the app, or a minute without key presses on the channel list)
-  var lastInput = Date.now(), lastCheck = 0;
+  var lastInput = Date.now(), lastCheck = 0, resumedAt = Date.now();
   ['keydown', 'touchstart', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { lastInput = Date.now(); }, true); });
   function checkUpdate() {
     if (updateReady || Date.now() - lastCheck < 60000) return;
@@ -2327,6 +2327,8 @@
       get(UPDATE_BASE + 'bundle.html?v=' + v, false, function (y) {
         if (!y || y.responseText.indexOf('<!--live-tv-app-->') < 0) return;
         try { localStorage.setItem('tv.code.html', y.responseText); localStorage.setItem('tv.code.v', String(v)); updateReady = true; } catch (e) {}
+        // just came back to the app and still on the channel list: switch now, not on the next visit
+        if (updateReady && Date.now() - resumedAt < 20000 && mode === 'browse') applyUpdate();
       });
     });
   }
@@ -2351,12 +2353,13 @@
   function verText() { var v = window.APP_VER; return v && v.indexOf('__') < 0 ? v : ''; }
   try { var vf = document.getElementById('ver'); if (vf && verText()) vf.textContent = 'v' + verText(); } catch (e) {}
   window.tvCheckUpdate = checkUpdate;
-  window.tvResume = function () { if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
-  setTimeout(checkUpdate, 3000);
+  window.tvResume = function () { resumedAt = Date.now(); if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
+  setTimeout(checkUpdate, 300);          // right away: an update found in the first seconds is switched to at once (see resumedAt)
   setInterval(checkUpdate, 30 * 60 * 1000);
   setInterval(function () { if (updateReady && mode === 'browse' && Date.now() - lastInput > 60000) applyUpdate(); }, 15000);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
+    resumedAt = Date.now();
     if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); }
   });
 
