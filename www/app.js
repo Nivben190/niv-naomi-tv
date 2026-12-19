@@ -1702,8 +1702,12 @@
       if (!keepIL(c)) return false;
       var y = FTV_SAME[c.name.toLowerCase()], same = y && byNum[y];
       if (!same) return true;
-      // the same channel is already in the list: keep FreeTV's stream as its backup (and for watching back), not as a second card
-      if (same.sources.indexOf(c.sources[0]) < 0) { same.sources.push(c.sources[0]); backups++; }
+      // the same channel is already in the list: FreeTV's stream goes FIRST (1080p, watching back, and it carries the programme
+      // when the channel's own web stream shows a "not available online" slate — seen on Reshet 13), the original stays as backup
+      if (same.sources.indexOf(c.sources[0]) < 0) {
+        same.sources.unshift(c.sources[0]); backups++;
+        if (goodSrc[same.key] && goodSrc[same.key] !== c.sources[0]) { delete goodSrc[same.key]; save('tv.goodSrc', goodSrc); }
+      }
       return false;
     });
     if (!extra.length) { if (backups && mode === 'browse') refreshCards(); return; }

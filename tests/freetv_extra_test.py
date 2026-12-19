@@ -35,7 +35,7 @@ async def main():
     no_dup = not any('ערוץ 13' in r for r in rows)
     await pg.keyboard.press('1'); await pg.wait_for_timeout(200); await pg.keyboard.press('3'); await pg.wait_for_timeout(12000)
     backup = any('reshet_13' in u for u in tried)
-    print('no second "ערוץ 13" card:', no_dup, '| channel 13 falls back to the FreeTV stream:', backup)
+    print('no second "ערוץ 13" card:', no_dup, '| channel 13 plays the FreeTV stream:', backup)
     ok = ok and no_dup and backup
     print('errors:', errs); print('FREETV_EXTRA', 'PASS' if ok else 'FAIL')
     await b.close()
