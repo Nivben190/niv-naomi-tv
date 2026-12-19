@@ -53,7 +53,8 @@
       <img id="stage-logo" alt="">
       <div id="eq"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="tsbar"></div>
-      <div id="cubar"><button data-a="start">⏮︎<small>מההתחלה</small></button><button data-a="back">⏪︎<small>30 שנ׳ אחורה</small></button><button data-a="pp">⏯︎<small>עצירה / המשך</small></button><button data-a="fwd">⏩︎<small>30 שנ׳ קדימה</small></button><button data-a="live">●<small>לשידור חי</small></button></div>
+      <div id="plist"><div class="pl-head"><span id="pl-ch"></span><small>▲▼ דפדוף · OK צפייה · חזור — סגירה</small></div><div class="pl-items" id="pl-items"></div><div class="pl-desc" id="pl-desc"></div></div>
+      <div id="cubar"><button data-a="list">☰︎<small>כל התוכניות</small></button><button data-a="start">⏮︎<small>מההתחלה</small></button><button data-a="back">⏪︎<small>30 שנ׳ אחורה</small></button><button data-a="pp">⏯︎<small>עצירה / המשך</small></button><button data-a="fwd">⏩︎<small>30 שנ׳ קדימה</small></button><button data-a="live">●<small>לשידור חי</small></button></div>
       <div id="rnow"></div>
       <div id="stage-status"></div>
       <div id="osd">
@@ -64,13 +65,14 @@
           <div class="osd-meta"><span id="osd-meta"></span> <b id="osd-res"></b></div>
           <div id="osd-epg"></div>
         </div>
-        <div class="osd-keys"><span>▲▼ החלפת <span class="w-ch">ערוץ</span></span><span class="cu-hint">OK — מההתחלה / הרצה · ◀ ▶ 30 שנ׳</span><span>חזור — לרשימה</span></div>
+        <div class="osd-keys"><span>▲▼ החלפת <span class="w-ch">ערוץ</span></span><span class="cu-hint">OK — תוכניות, מההתחלה והרצה · ◀ ▶ 30 שנ׳</span><span>חזור — לרשימה</span></div>
       </div>
       <div id="numentry"></div>
       <div id="tctrl">
         <button data-t="close" class="only-player" aria-label="סגירה">✕</button>
         <button data-t="prev" class="only-player" aria-label="ערוץ קודם">▲</button>
         <button data-t="next" class="only-player" aria-label="ערוץ הבא">▼</button>
+        <button data-t="list" class="only-player" aria-label="כל התוכניות">☰</button>
         <button data-t="start" class="only-cu" aria-label="מההתחלה">⏮</button>
         <button data-t="back30" class="only-cu" aria-label="30 שניות אחורה">⏪</button>
         <button data-t="fwd30" class="only-ts" aria-label="30 שניות קדימה">⏩</button>

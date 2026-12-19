@@ -483,3 +483,31 @@ html:not(.touch) body.player #rows-viewport,html:not(.touch) body.player .hero-i
 #cubar button[data-a="live"]{color:#ff5a5a}
 #cubar button[data-a="live"] small{color:#fff}
 html.touch #cubar{display:none!important}
+
+#cubar button.na{display:none}
+/* the channel's own programme list inside the player: back 12 hours and forward */
+#plist{display:none;position:absolute;top:0;bottom:0;right:0;width:640px;z-index:8;background:linear-gradient(270deg,rgba(18,4,10,.96) 75%,rgba(18,4,10,.75));flex-direction:column;padding:34px 34px 28px 28px;color:#fff}
+#plist.show{display:flex}
+.pl-head{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+#pl-ch{font-size:34px;font-weight:800}
+.pl-head small{font-size:19px;opacity:.75}
+.pl-items{flex:1;overflow:hidden;position:relative}
+.pl-it{display:flex;gap:16px;align-items:center;padding:12px 16px;border-radius:14px;border:3px solid transparent;margin-bottom:6px;font-size:24px}
+.pl-it .pl-t{flex:none;width:82px;opacity:.8;direction:ltr;text-align:right}
+.pl-it .pl-n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.pl-it .pl-b{flex:none;font-size:17px;border-radius:9px;padding:3px 10px;background:rgba(255,255,255,.12)}
+.pl-it.past .pl-b{background:#e8b07a;color:#1a0a10;font-weight:700}
+.pl-it.now .pl-b{background:#d3273f;font-weight:700}
+.pl-it.fut{opacity:.7}
+.pl-it.watch{background:rgba(232,176,122,.18)}
+.pl-it.f{border-color:#e8b07a;background:var(--accent);opacity:1}
+.pl-day{font-size:19px;opacity:.6;margin:10px 4px 6px}
+.pl-desc{min-height:120px;max-height:190px;overflow:hidden;font-size:21px;line-height:1.45;opacity:.9;border-top:1px solid rgba(255,255,255,.15);padding-top:14px}
+.pl-desc b{display:block;font-size:24px;margin-bottom:4px}
+html.touch #plist{width:100%;padding:16px;background:rgba(18,4,10,.96)}
+html.touch .pl-items{overflow-y:auto}
+html.touch .pl-it{font-size:16px;padding:9px 10px}
+html.touch .pl-it .pl-t{width:56px}
+html.touch #pl-ch{font-size:20px}
+html.touch .pl-head small{display:none}
+html.touch .pl-desc{font-size:14px;min-height:60px}

@@ -861,7 +861,7 @@
     showOSD();
   }
   function exitPlayer() {
-    cuHide();
+    cuHide(); plHide();
     mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
     clearInterval(deepT);
     if (!isTouch) setMuted(true);
@@ -996,11 +996,14 @@
   }
   // the time-shift banner: how far behind, which programme, and the keys
   // ---------- remote control bar: OK in the player opens it (for remotes without colour / ⏪⏩ keys) ----------
-  var cuFocus = 0, cuT = null, CU_ACTS = ['start', 'back', 'pp', 'fwd', 'live'];
+  var cuFocus = 0, cuT = null, CU_ACTS = ['list', 'start', 'back', 'pp', 'fwd', 'live'];
   function cuOpen() { return $('cubar').classList.contains('show'); }
+  function cuAvail(a) { return a === 'list' ? !!chProgs(current).length : a === 'pp' || canCatchup(current); }
   function cuShow() {
     var bar = $('cubar');
-    if (!cuOpen()) cuFocus = ts ? 1 : 0;
+    var bs = bar.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('na', !cuAvail(CU_ACTS[i]));
+    if (!cuOpen()) { cuFocus = CU_ACTS.indexOf(!canCatchup(current) ? 'list' : ts ? 'back' : 'start'); }
     bar.classList.add('show'); cuPaint(); showOSD(); cuArm();
   }
   function cuArm() { clearTimeout(cuT); cuT = setTimeout(cuHide, 7000); }
@@ -1010,6 +1013,7 @@
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('f', i === cuFocus);
   }
   function cuDo(a) {
+    if (a === 'list') { cuHide(); plShow(); return; }
     if (a === 'start') startOver();
     else if (a === 'back') tsJump(-30);
     else if (a === 'fwd') tsJump(30);
@@ -1018,11 +1022,71 @@
   }
   function cuKey(k) {
     cuArm();
-    if (k === K.LEFT) cuFocus = Math.min(CU_ACTS.length - 1, cuFocus + 1);       // RTL: left = next
-    else if (k === K.RIGHT) cuFocus = Math.max(0, cuFocus - 1);
-    else { cuHide(); return false; }
+    var step = k === K.LEFT ? 1 : k === K.RIGHT ? -1 : 0;                           // RTL: left = next
+    if (!step) { cuHide(); return false; }
+    for (var j = cuFocus + step; j >= 0 && j < CU_ACTS.length; j += step) if (cuAvail(CU_ACTS[j])) { cuFocus = j; break; }
     cuPaint(); return true;
   }
+  // ---------- the channel's programme list (inside the player): back up to 12 hours and forward ----------
+  var plItems = [], plFocus = 0, plCh = null;
+  function chProgs(ch) {
+    var list = ch && epg[epgOf[ch.key]]; if (!list) return [];
+    var from = Date.now() - (canCatchup(ch) ? CU_MAX : 3 * 3600e3);
+    return list.filter(function (p) { return p.e > from; });
+  }
+  function plOpen() { return $('plist').classList.contains('show'); }
+  function plShow() {
+    plCh = current; plItems = chProgs(current);
+    if (!plItems.length) { toast('אין מידע על התוכניות בערוץ הזה'); return; }
+    var w = ts ? wallNow() : Date.now(); plFocus = 0;
+    for (var i = 0; i < plItems.length; i++) if (plItems[i].s <= w && w < plItems[i].e) { plFocus = i; break; } else if (plItems[i].s > w) { plFocus = i; break; }
+    $('pl-ch').textContent = current.num + '  ' + current.name;
+    $('plist').classList.add('show'); $('osd').classList.remove('show');
+    plPaint.done = 0; plPaint();
+  }
+  function plHide() { $('plist').classList.remove('show'); }
+  function plState(p) {
+    var now = Date.now();
+    if (p.s <= now && now < p.e) return 'now';
+    if (p.e <= now) return 'past';
+    return 'fut';
+  }
+  function plPaint() {
+    var box = $('pl-items'), now = Date.now(), cu = canCatchup(plCh), w = ts ? wallNow() : now;
+    var first = isTouch ? 0 : Math.max(0, Math.min(plFocus - 3, plItems.length - 9)), html = '', lastDay = '';
+    for (var i = first; i < (isTouch ? plItems.length : Math.min(plItems.length, first + 9)); i++) {
+      var p = plItems[i], st = plState(p), day = new Date(p.s).toDateString();
+      if (day !== lastDay && (lastDay || day !== new Date(now).toDateString())) html += '<div class="pl-day">' + dayName(p.s) + '</div>';
+      lastDay = day;
+      var badge = st === 'now' ? '● עכשיו' : st === 'past' ? (cu && p.s > now - CU_MAX + 60000 ? '▶ לצפייה' : 'שודרה') : 'בהמשך';
+      html += '<div class="pl-it ' + st + (i === plFocus ? ' f' : '') + (p.s <= w && w < p.e && ts ? ' watch' : '') + '" data-i="' + i + '">' +
+        '<span class="pl-t">' + hhmm(p.s) + '</span><span class="pl-n">' + esc(p.t) + '</span><span class="pl-b">' + badge + '</span></div>';
+    }
+    box.innerHTML = html;
+    if (isTouch) { var fe = box.querySelector('.f'); if (fe && !plPaint.done) { fe.scrollIntoView({ block: 'center' }); plPaint.done = 1; } }
+    var f = plItems[plFocus]; wantInfo(f);
+    $('pl-desc').innerHTML = f ? '<b>' + esc(f.t) + ' · ' + rng(f) + '</b>' + esc(f.d || '') : '';
+  }
+  function dayName(t) {
+    var d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
+    var diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today) / 864e5);
+    return diff === 0 ? 'היום' : diff === -1 ? 'אתמול' : diff === 1 ? 'מחר' : d.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric' });
+  }
+  function plKey(k) {
+    if (k === K.UP || k === K.CH_UP) plFocus = Math.max(0, plFocus - 1);
+    else if (k === K.DOWN || k === K.CH_DOWN) plFocus = Math.min(plItems.length - 1, plFocus + 1);
+    else return;
+    plPaint();
+  }
+  function plOK() {
+    var p = plItems[plFocus]; if (!p) return;
+    var now = Date.now(), st = plState(p);
+    if (st === 'fut') { toast('התוכנית תשודר ב־' + hhmm(p.s)); return; }
+    if (!canCatchup(plCh)) { plHide(); if (st === 'now') { if (ts) goLive(); } else toast('אין צפייה חוזרת בערוץ הזה'); return; }
+    if (p.s <= now - CU_MAX + 60000) { toast('התוכנית שודרה לפני יותר מ־12 שעות'); return; }
+    plHide(); playAt(plCh, p.s);
+  }
+
   // ◀ ▶ held or pressed repeatedly: add up the jumps and apply once
   var jumpSum = 0, jumpT = null;
   function queueJump(sec) {
@@ -1263,7 +1327,7 @@
 
   // ---------- back (also called by the Android wrapper) ----------
   window.tvBack = function () {
-    if (mode === 'player') { if (cuOpen()) { cuHide(); return true; } exitPlayer(); return true; }
+    if (mode === 'player') { if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } exitPlayer(); return true; }
     if (mode === 'country') { closeCountries(); return true; }
     if (mode === 'guide') { closeGuide(); return true; }
     if (editing) { if (picked) { picked = null; applyFocus(); } else setEditing(false); return true; }
@@ -1279,8 +1343,9 @@
     if (mode === 'country') { chooseCountry(countries[countryFocus]); return; }
     if (mode === 'guide') { guideOK(); return; }
     if (mode === 'player') {
-      if (cuOpen()) { cuDo(CU_ACTS[cuFocus]); cuArm(); return; }
-      if (canCatchup(current)) cuShow(); else showOSD();
+      if (plOpen()) { plOK(); return; }
+      if (cuOpen()) { cuDo(CU_ACTS[cuFocus]); if (cuOpen()) cuArm(); return; }
+      if (canCatchup(current) || chProgs(current).length) cuShow(); else showOSD();
       return;
     }
     if (focus.zone === 'top') { topAction(focus.top); return; }
@@ -1344,6 +1409,7 @@
     }
     if (mode === 'player') {
       e.preventDefault();
+      if (plOpen()) { plKey(k); return; }
       if (cuOpen() && cuKey(k)) return;
       if ((k === K.LEFT || k === K.RIGHT) && canCatchup(current)) { queueJump(k === K.LEFT ? -30 : 30); return; }
       if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
@@ -1476,7 +1542,14 @@
   });
   $('cubar').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
-    e.stopPropagation(); cuFocus = CU_ACTS.indexOf(b.getAttribute('data-a')); cuPaint(); cuDo(CU_ACTS[cuFocus]); cuArm();
+    e.stopPropagation(); cuFocus = CU_ACTS.indexOf(b.getAttribute('data-a')); cuPaint(); cuDo(CU_ACTS[cuFocus]); if (cuOpen()) cuArm();
+  });
+  $('plist').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var it = e.target.closest && e.target.closest('.pl-it');
+    if (!it) { plHide(); return; }
+    var i = +it.getAttribute('data-i');
+    if (i === plFocus) plOK(); else { plFocus = i; plPaint(); }
   });
   stage.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('[data-t]');
@@ -1488,6 +1561,7 @@
       else if (t === 'close') exitPlayer();
       else if (t === 'next') zap(1);
       else if (t === 'prev') zap(-1);
+      else if (t === 'list') { plShow(); return; }
       else if (t === 'start') startOver();
       else if (t === 'back30') tsJump(-30);
       else if (t === 'fwd30') tsJump(30);
