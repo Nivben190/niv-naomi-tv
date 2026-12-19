@@ -535,7 +535,8 @@
     $('hero-title').textContent = ch.name;
     $('hero-num').textContent = (ch.radio ? 'תחנה ' : 'ערוץ ') + ch.num;
     var tags = ch.cats.map(function (c) { return '<span class="tag">' + esc(CAT_HE[c] || c) + '</span>'; });
-    if (ch.quality) tags.push('<span class="tag">' + ch.quality + '</span>');
+    var q = qualityOf(ch); if (q) tags.push('<span class="tag">' + q + '</span>');
+    clearTimeout(probeQuality.t); probeQuality.t = setTimeout(function () { probeQuality(ch); }, 700);
     if (favs.indexOf(ch.key) >= 0) tags.push('<span class="tag fav">★ מועדף</span>');
     $('hero-tags').innerHTML = tags.join('');
     $('hero-sub').textContent = dead[ch.key] ? 'השידור לא היה זמין בניסיון האחרון' : (ch.flags.join(' · ') || '');
@@ -637,6 +638,25 @@
     var top = topLevel(hls.levels);
     if (hls.currentLevel !== top || hls.autoLevelEnabled) hls.nextLevel = top;   // lock: never drop or switch mid-play
     hls.autoLevelCapping = -1;
+  }
+  // real picture quality per channel: measured while playing, or read once from the stream's own list (when you stop on it);
+  // the public list's "(1080p)" is only a fallback — it's missing for many channels and sometimes wrong
+  var resOf = load('tv.res', {});         // key -> {q: '1080p', m: measured?, t: time}
+  function resLabel(h) { return h >= 2000 ? '4K' : h >= 1000 ? '1080p' : h >= 700 ? '720p' : h >= 500 ? h + 'p' : h ? h + 'p' : ''; }
+  function qualityOf(ch) { var r = resOf[ch.key]; return (r && r.q) || ch.quality || ''; }
+  var probing = {};
+  function probeQuality(ch) {
+    if (!ch || ch.radio || ch.vod || probing[ch.key]) return;
+    var r = resOf[ch.key]; if (r && (r.m || Date.now() - r.t < 7 * 864e5)) return;
+    var u = ch.sources[0]; if (!u) return;
+    probing[ch.key] = 1;
+    get(u, false, function (x) {
+      var hs = x ? (x.responseText.match(/RESOLUTION=\d+x(\d+)/g) || []).map(function (m) { return +m.split('x')[1]; }) : [];
+      if (!hs.length) return;
+      var q = resLabel(Math.max.apply(null, hs));
+      resOf[ch.key] = { q: q, t: Date.now() }; save('tv.res', resOf);
+      var f = focusedChannel && focusedChannel(); if (f && f.key === ch.key && mode === 'browse') showHero(ch);
+    });
   }
   var goodSrc = load('tv.goodSrc', {});     // channel key -> source url that last worked
   var resolved = {};                         // url -> {u: final url after redirects, t: time}
@@ -872,6 +892,10 @@
   function updateRes() {
     var h = current && current.radio ? 0 : video.videoHeight, el = $('osd-res');
     if (el) el.textContent = h ? (h >= 2000 ? '4K' : h + 'p') : '';
+    if (h && current && !current.vod) {                                   // remember the best picture this channel really gave
+      var r = resOf[current.key], q = resLabel(h), old = r && r.m ? parseInt(r.q, 10) || (r.q === '4K' ? 2160 : 0) : 0;
+      if (h > old) { resOf[current.key] = { q: q, m: 1, t: Date.now() }; save('tv.res', resOf); }
+    }
   }
   video.addEventListener('resize', updateRes);
   video.addEventListener('error', function () { if (!hls && current && video.getAttribute('src')) failSource(); });
@@ -1926,7 +1950,7 @@
         var cls = 'g-prog' + (p === sel ? ' sel' : '') + (live ? ' live' : '') + (p.e <= nowT ? ' past' : '');
         var bg = p === sel ? '' : ' background:hsl(' + h + ',' + (live ? '42%,30%' : '35%,19%') + ')';
         blocks += '<div class="' + cls + '" style="right:' + right + 'px;width:' + width + 'px;' + bg + '">' +
-          (live ? '<small>' + esc(ch.name) + (ch.quality ? ' <u>' + ch.quality + '</u>' : '') + ' · ' + hhmm(p.s) + '</small>' : '<small>' + hhmm(p.s) + '</small>') +
+          (live ? '<small>' + esc(ch.name) + (qualityOf(ch) ? ' <u>' + qualityOf(ch) + '</u>' : '') + ' · ' + hhmm(p.s) + '</small>' : '<small>' + hhmm(p.s) + '</small>') +
           '<b>' + esc(p.t) + '</b></div>';
       }
       var tile = ch.logo ? '<img src="' + esc(ch.logo) + '" onerror="this.outerHTML=\'<i>' + esc(monoOf(ch)) + '</i>\'">' : '<i>' + esc(monoOf(ch)) + '</i>';
@@ -1951,7 +1975,7 @@
     var isLive = p2.s <= nowT && p2.e > nowT, ch2 = gSel.ch;
     var pic = p2.i ? '<img src="' + esc(p2.i) + '" onerror="this.style.display=\'none\'">' : (ch2.logo ? '<img class="lg" src="' + esc(ch2.logo) + '">' : '');
     d.innerHTML = '<div class="g-pic" style="background:hsl(' + chHue(ch2) + ',45%,22%)">' + pic + (isLive ? '<span class="g-livebadge">LIVE</span>' : '') + '</div>' +
-      '<div class="g-dtext"><div class="g-dch">' + esc(ch2.name) + (ch2.quality ? ' <u>' + ch2.quality + '</u>' : '') + '</div>' +
+      '<div class="g-dtext"><div class="g-dch">' + esc(ch2.name) + (qualityOf(ch2) ? ' <u>' + qualityOf(ch2) + '</u>' : '') + '</div>' +
       '<div class="g-dtitle">' + esc(p2.t) + '</div><div class="g-dtime">' + rng(p2) + (isLive ? ' · נותרו ' + Math.max(1, Math.round((p2.e - nowT) / 60000)) + ' דק׳' : '') + '</div>' +
       (isLive ? '<div class="g-bar"><i style="width:' + pct(p2) + '%"></i></div>' : '') +
       '<div class="g-ddesc">' + esc(p2.d) + '</div></div>';
