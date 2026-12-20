@@ -669,3 +669,9 @@ html.touch #vod-ask button.f{transform:none}
 #zs .zs-p.empty .zs-t{white-space:normal}
 #zs .zs-keys{position:absolute;left:60px;bottom:10px;font-size:17px;color:var(--dim)}
 #zs.show ~ #osd{visibility:hidden}
+#zs .zs-c{justify-content:center}
+#zs .zs-n{color:#e8b07a;margin-left:10px}
+#zs .zs-desc{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 14px;font-size:18px;line-height:1.35;color:#fff;
+  background:linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,.75) 70%,transparent);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+  opacity:0;transform:translateY(12px);transition:opacity .35s,transform .35s}
+#zs .zs-desc.show{opacity:1;transform:none}

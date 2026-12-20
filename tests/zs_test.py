@@ -9,7 +9,7 @@ def progs(ids):
     out=[]
     for i in ids:
         for a,b,t in ((-160,-100,'תוכנית מוקדמת'),(-100,-40,'תוכנית שהסתיימה'),(-40,20,'תוכנית עכשיו'),(20,80,'תוכנית הבאה')):
-            out.append({'title':t,'description':'','since':iso(NOW+a*60),'till':iso(NOW+b*60),'live':{'id':int(i)},'images':{}})
+            out.append({'title':t,'description':'תקציר: '+t+' — כמה מילים על מה שקורה בפרק הזה.','since':iso(NOW+a*60),'till':iso(NOW+b*60),'live':{'id':int(i)},'images':{}})
     return out
 async def main():
   async with async_playwright() as p:
@@ -38,7 +38,13 @@ async def main():
     res['▲ opens the strip on the next channel']=await zs() and '12' in (await name())
     res['still watching the same channel']=(await src())==s0
     res['focus starts on now: '+await foc()]=(await foc()).startswith('עכשיו')
+    res['no summary right away']=not await pg.evaluate("!!document.querySelector('#zs .zs-desc')")
+    await pg.wait_for_timeout(1700)
+    d=await pg.evaluate("document.querySelector('#zs .zs-p.f .zs-desc.show')?.textContent||''")
+    res['summary after a moment, on the focused card: '+d[:30]]=d.startswith('תקציר') and await pg.evaluate("document.querySelectorAll('#zs .zs-desc').length")==1
+    await pg.screenshot(path='zs_desc.png')
     await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(200)
+    res['moving hides it']=not await pg.evaluate("!!document.querySelector('#zs .zs-desc')")
     res['◀ = next programme: '+await foc()]=(await foc()).startswith('הבא')
     await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(200)
     res['▼ back to Kan 11']='11' in (await name())
@@ -51,7 +57,7 @@ async def main():
     res['OK switches: '+await pg.evaluate("document.getElementById('osd-title').textContent")]='12' in await pg.evaluate("document.getElementById('osd-title').textContent") and not await zs()
     await pg.keyboard.press('PageDown'); await pg.wait_for_timeout(2500)
     res['CH- switches at once: '+await pg.evaluate("document.getElementById('osd-title').textContent")]='11' in await pg.evaluate("document.getElementById('osd-title').textContent") and not await zs()
-    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(9800)
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(11500)
     res['closes by itself after a few seconds']=not await zs()
     for k,v in res.items(): print(('PASS ' if v else 'FAIL ')+k)
     print('errors:',errs); print('ZS', 'PASS' if all(res.values()) and not errs else 'FAIL')

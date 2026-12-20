@@ -1166,7 +1166,7 @@
   // ▲▼ walk through the channels in a strip at the bottom while the current one keeps playing; ◀ ▶ walk through
   // that channel's programmes (now, next, later; earlier ones too where catch-up exists). Nothing changes until OK.
   // CH+ / CH- still switch straight away.
-  var zsCh = null, zsList = [], zsProgs = [], zsF = 0, zsT = null;
+  var zsCh = null, zsList = [], zsProgs = [], zsF = 0, zsT = null, zsDescT = null;
   // a programme picture that doesn't load: the channel's logo in its place
   window.zsImgFail = function (im) {
     var fb = im.getAttribute('data-fb'); im.removeAttribute('data-fb');
@@ -1190,7 +1190,7 @@
     for (var i = 0; i < zsProgs.length; i++) if (zsProgs[i].e > now) { zsF = i; break; }
   }
   function zsArm() { clearTimeout(zsT); zsT = setTimeout(zsHide, 9000); }
-  function zsHide() { clearTimeout(zsT); $('zs').classList.remove('show'); zsCh = null; }
+  function zsHide() { clearTimeout(zsT); clearTimeout(zsDescT); $('zs').classList.remove('show'); zsCh = null; }
   function zsLabel(p, i) {
     var now = Date.now();
     if (p.s <= now && now < p.e) return 'עכשיו';
@@ -1202,11 +1202,11 @@
   function zsPaint() {
     var i = zsList.indexOf(zsCh), n = zsList.length;
     var chCell = function (c, cls) {
-      return '<div class="zs-c ' + cls + '"><span class="zs-num">' + (c.num || '') + '</span>' +
+      return '<div class="zs-c ' + cls + '">' +
         (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
     };
     var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
-      '<div class="zs-name">' + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs">';
+      '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs">';
     if (!zsProgs.length) html += '<div class="zs-p f empty"><div class="zs-img">' + (zsCh.logo ? '<img src="' + esc(zsCh.logo) + '" alt="">' : '') + '</div><div class="zs-t">אין מידע על התוכניות</div><div class="zs-r">OK — מעבר לערוץ</div></div>';
     for (var k = zsF; k < Math.min(zsProgs.length, zsF + 4); k++) {
       var p = zsProgs[k], live = p.s <= Date.now() && Date.now() < p.e;
@@ -1218,6 +1218,16 @@
     }
     html += '</div><div class="zs-keys">▲▼ ערוצים · ◀ ▶ תוכניות · OK צפייה · חזור — סגירה</div>';
     $('zs').innerHTML = html;
+    // a short summary, only after resting on a card for a moment, only on that card
+    clearTimeout(zsDescT);
+    var fp = zsProgs[zsF]; if (fp) wantInfo(fp);
+    zsDescT = setTimeout(function () {
+      var p = zsProgs[zsF], box = $('zs').querySelector('.zs-p.f .zs-img');
+      if (!p || !p.d || !box || !zsOpen()) return;
+      var d = document.createElement('div'); d.className = 'zs-desc'; d.textContent = p.d;
+      box.appendChild(d); requestAnimationFrame(function () { d.classList.add('show'); });
+      zsArm();                                                     // give time to read it
+    }, 1500);
   }
   function zsKey(k) {
     zsArm();
