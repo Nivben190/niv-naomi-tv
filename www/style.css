@@ -691,3 +691,6 @@ html.touch .card .logo{margin:14px 10px 2px}
 #zs .zs-chs.go-down .zs-c{animation-name:zsDown}
 @keyframes zsUp{from{transform:translateY(40px);opacity:.3}}
 @keyframes zsDown{from{transform:translateY(-40px);opacity:.3}}
+/* the summary: the clamp sits on an inner line box with a hard height, so no half line shows on older TV browsers */
+#zs .zs-desc{display:block;-webkit-line-clamp:unset}
+#zs .zs-desc span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:4.05em;line-height:1.35}

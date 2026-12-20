@@ -1243,7 +1243,7 @@
     zsDescT = setTimeout(function () {
       var p = zsProgs[zsF], box = $('zs').querySelector('.zs-p.f .zs-img');
       if (!p || !p.d || !box || !zsOpen() || box.querySelector('.zs-desc')) return;
-      var d = document.createElement('div'); d.className = 'zs-desc'; d.textContent = p.d;
+      var d = document.createElement('div'); d.className = 'zs-desc'; var dt = document.createElement('span'); dt.textContent = p.d; d.appendChild(dt);
       box.appendChild(d); requestAnimationFrame(function () { d.classList.add('show'); });
       zsArm();                                                     // give time to read it
     }, 1500);
