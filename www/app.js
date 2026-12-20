@@ -1835,24 +1835,33 @@
   }
   // iPhone fallback: the phone's own video player — it has the floating-window button and keeps playing on the home screen
   function iosNative() {
-    try { if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); toast('לחיצה על ⧉ בנגן – או יציאה למסך הבית – פותחת את הנגן הצף'); return; } } catch (e) {}
+    try { if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return; } } catch (e) { pipDiag('fs', e && e.message); return; }
     toast('הנגן הצף לא זמין במכשיר הזה');
+  }
+  function longToast(m) { var t = $('toast'); t.textContent = m; t.style.direction = 'ltr'; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); t.style.direction = ''; }, 9000); }
+  function pipDiag(path, err) {                               // temporary: shows what the phone answered, to fix it from a photo
+    var v = video, sup = '-';
+    try { sup = v.webkitSupportsPresentationMode ? String(v.webkitSupportsPresentationMode('picture-in-picture')) : 'none'; } catch (e) { sup = 'err'; }
+    var info = 'v' + verText() + ' | ' + path + (err ? ' ✗ ' + err : '') + ' | sup=' + sup + ' | std=' + !!document.pictureInPictureEnabled +
+      ' | sa=' + !!navigator.standalone + ' | fs=' + !!v.webkitEnterFullscreen + ' | rs=' + v.readyState + ' | src=' + (v.currentSrc ? 'yes' : 'no');
+    longToast(info);
+    setTimeout(function () { longToast(info + ' || אחרי: mode=' + (v.webkitPresentationMode || '-') + ' | fs=' + !!v.webkitDisplayingFullscreen + ' | pipEl=' + !!document.pictureInPictureElement); }, 1500);
   }
   function togglePip() {
     try {
       if (window.AndroidApp && AndroidApp.enterPip) { AndroidApp.enterPip(); return; }
       // iPhone app saved on the home screen: Safari gives it no floating window, so go straight (within the tap) to the phone's own player
       // Chrome / Firefox / Edge on iPhone don't give pages a floating window either
-      if (isIOS && (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent))) { iosNative(); return; }
+      if (isIOS && (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent))) { pipDiag('native'); iosNative(); return; }
       if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
         var want = video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
-        try { video.webkitSetPresentationMode(want); } catch (e) { iosNative(); return; }
+        try { video.webkitSetPresentationMode(want); pipDiag('wk-' + want); } catch (e) { pipDiag('wk', e && e.message); iosNative(); return; }
         return;
       }
       if (document.pictureInPictureElement) { document.exitPictureInPicture(); return; }
       if (video.requestPictureInPicture && document.pictureInPictureEnabled) { var r = video.requestPictureInPicture(); if (r && r.catch) r.catch(iosNative); return; }
       iosNative();
-    } catch (e) { toast('הנגן הצף לא זמין במכשיר הזה'); }
+    } catch (e) { pipDiag('catch', e && e.message); }
   }
   if (isTouch && pipSupported()) document.documentElement.classList.add('pip-ok');
   document.addEventListener('visibilitychange', function () {
