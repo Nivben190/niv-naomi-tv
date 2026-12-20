@@ -84,8 +84,8 @@ async def main():
     res['list marks the programme being watched']=await pg.evaluate("!!document.querySelector('#plist .pl-it.watch')")
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     res['back closes list only']=(not await pg.evaluate("document.getElementById('plist').classList.contains('show')")) and await pg.evaluate("document.body.classList.contains('player')")
-    # ▲ still switches channel and hides the bar
-    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(2500)
+    # CH+ still switches channel and hides the bar
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300); await pg.keyboard.press('PageUp'); await pg.wait_for_timeout(2500)
     t=await pg.evaluate("document.getElementById('osd-title').textContent"); res['after up']=t; res['up hides bar + zaps']=(not await vis()) and ('Keshet' in t or '12' in t)
     res['errors']=errs
     for k,v in res.items(): print(k,':',v)

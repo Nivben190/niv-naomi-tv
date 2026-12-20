@@ -34,7 +34,7 @@ async def main():
     lat=[]
     for i in range(5):
         await pg.evaluate("window.__k=performance.now();window.__p=0;document.getElementById('video').addEventListener('playing',function h(){window.__p=performance.now();this.removeEventListener('playing',h)})")
-        await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(3000)
+        await pg.keyboard.press('PageUp'); await pg.wait_for_timeout(3000)
         d=await pg.evaluate("__p?__p-__k:-1"); lat.append(round(d))
     print('ZAP key→picture ms:', lat, '| median', statistics.median(lat))
     print('errors:', errs)

@@ -927,6 +927,7 @@
     showOSD();
   }
   function exitPlayer() {
+    zsHide();
     cuHide(); plHide();
     if (current && current.vod) { stopPlayback(); $('tsbar').innerHTML = ''; clearInterval(tsTimer); document.body.classList.remove('cu', 'ts'); }
     mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
@@ -1158,6 +1159,80 @@
     if (!canCatchup(plCh)) { plHide(); if (st === 'now') { if (ts) goLive(); } else toast('אין צפייה חוזרת בערוץ הזה'); return; }
     if (p.s <= now - CU_MAX + 60000) { toast('התוכנית שודרה לפני יותר מ־12 שעות'); return; }
     plHide(); playAt(plCh, p.s);
+  }
+
+
+  // ---------- channel surfing without switching (like Sting TV) ----------
+  // ▲▼ walk through the channels in a strip at the bottom while the current one keeps playing; ◀ ▶ walk through
+  // that channel's programmes (now, next, later; earlier ones too where catch-up exists). Nothing changes until OK.
+  // CH+ / CH- still switch straight away.
+  var zsCh = null, zsList = [], zsProgs = [], zsF = 0, zsT = null;
+  function zsOpen() { return $('zs').classList.contains('show'); }
+  function zsShow(dirCh) {
+    zsList = byNum(); if (zsList.indexOf(current) < 0) zsList = currentList || all;
+    if (!zsList.length || !current) return;
+    if (!zsOpen() || !zsCh) zsCh = current;
+    if (dirCh) { var i = zsList.indexOf(zsCh); zsCh = zsList[(i + dirCh + zsList.length) % zsList.length]; }
+    zsLoadProgs();
+    $('zs').classList.add('show'); $('osd').classList.remove('show');
+    zsPaint(); zsArm();
+  }
+  function zsLoadProgs() {
+    var list = (zsCh && epg[epgOf[zsCh.key]]) || [], now = Date.now();
+    var from = now - (canCatchup(zsCh) ? CU_MAX : 0);
+    zsProgs = list.filter(function (p) { return p.e > from; });
+    zsF = 0;
+    for (var i = 0; i < zsProgs.length; i++) if (zsProgs[i].e > now) { zsF = i; break; }
+  }
+  function zsArm() { clearTimeout(zsT); zsT = setTimeout(zsHide, 9000); }
+  function zsHide() { clearTimeout(zsT); $('zs').classList.remove('show'); zsCh = null; }
+  function zsLabel(p, i) {
+    var now = Date.now();
+    if (p.s <= now && now < p.e) return 'עכשיו';
+    if (p.e <= now) return canCatchup(zsCh) ? '⏪ צפייה חוזרת' : 'שודרה';
+    var nn = zsProgs.filter(function (x) { return x.s > now; })[0];
+    if (nn === p) return 'הבא';
+    return dayName(p.s) === 'היום' ? 'בהמשך' : dayName(p.s);
+  }
+  function zsPaint() {
+    var i = zsList.indexOf(zsCh), n = zsList.length;
+    var chCell = function (c, cls) {
+      return '<div class="zs-c ' + cls + '"><span class="zs-num">' + (c.num || '') + '</span>' +
+        (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
+    };
+    var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
+      '<div class="zs-name">' + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs">';
+    if (!zsProgs.length) html += '<div class="zs-p f empty"><div class="zs-img">' + (zsCh.logo ? '<img src="' + esc(zsCh.logo) + '" alt="">' : '') + '</div><div class="zs-t">אין מידע על התוכניות</div><div class="zs-r">OK — מעבר לערוץ</div></div>';
+    for (var k = zsF; k < Math.min(zsProgs.length, zsF + 4); k++) {
+      var p = zsProgs[k], live = p.s <= Date.now() && Date.now() < p.e;
+      var img = p.i || zsCh.logo || '';
+      html += '<div class="zs-p' + (k === zsF ? ' f' : '') + (img === p.i && p.i ? '' : ' logo') + '"><div class="zs-lab">' + zsLabel(p, k) + '</div>' +
+        '<div class="zs-img">' + (img ? '<img src="' + esc(img) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '') +
+        (live ? '<div class="zs-bar"><i style="width:' + pct(p) + '%"></i></div>' : '') + '</div>' +
+        '<div class="zs-t">' + esc(p.t) + '</div><div class="zs-r">' + rng(p) + '</div></div>';
+    }
+    html += '</div><div class="zs-keys">▲▼ ערוצים · ◀ ▶ תוכניות · OK צפייה · חזור — סגירה</div>';
+    $('zs').innerHTML = html;
+  }
+  function zsKey(k) {
+    zsArm();
+    if (k === K.UP) { zsShow(1); return true; }
+    if (k === K.DOWN) { zsShow(-1); return true; }
+    if (k === K.LEFT) { if (zsF < zsProgs.length - 1) { zsF++; zsPaint(); } return true; }     // the row runs right to left: left = later
+    if (k === K.RIGHT) { if (zsF > 0) { zsF--; zsPaint(); } return true; }
+    if (k === K.CH_UP || k === K.CH_DOWN) { zsHide(); zap(k === K.CH_UP ? 1 : -1); return true; }
+    return false;
+  }
+  function zsOK() {
+    var ch = zsCh, p = zsProgs[zsF], now = Date.now(); zsHide();
+    if (!ch) return;
+    if (p && p.e <= now) {                                   // an earlier programme: watch it from its start, where possible
+      if (canCatchup(ch)) { if (ch !== current) play(ch, zsList, false); playAt(ch, p.s); return; }
+      toast('אין צפייה חוזרת בערוץ הזה');
+    }
+    if (p && p.s > now) toast('התוכנית תשודר ב־' + hhmm(p.s));
+    if (ch !== current) { play(ch, zsList, false); recent = [ch.key].concat(recent.filter(function (x) { return x !== ch.key; })).slice(0, 20); save('tv.recent', recent); showOSD(); }
+    else if (ts && !(p && p.e <= now)) goLive();
   }
 
   // ◀ ▶ held or pressed repeatedly: add up the jumps and apply once
@@ -1420,7 +1495,7 @@
   // ---------- back (also called by the Android wrapper) ----------
   window.tvBack = function () {
     if (vodAsk) { askClose(); return true; }
-    if (mode === 'player') { if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } if (current && current.vod) { exitVodPlayer(); return true; } exitPlayer(); return true; }
+    if (mode === 'player') { if (zsOpen()) { zsHide(); return true; } if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } if (current && current.vod) { exitVodPlayer(); return true; } exitPlayer(); return true; }
     if (mode === 'country') { closeCountries(); return true; }
     if (mode === 'guide') { closeGuide(); return true; }
     if (mode === 'vod') { vodBack(); return true; }
@@ -1440,6 +1515,7 @@
     if (mode === 'guide') { guideOK(); return; }
     if (mode === 'vod') { vodOK(); return; }
     if (mode === 'player') {
+      if (zsOpen()) { zsOK(); return; }
       if (plOpen()) { plOK(); return; }
       if (cuOpen()) { cuDo(CU_ACTS[cuFocus]); if (cuOpen()) cuArm(); return; }
       if (current && (current.vod || canCatchup(current) || chProgs(current).length)) cuShow(); else showOSD();
@@ -1461,8 +1537,8 @@
     if (document.activeElement && document.activeElement.id === 'vod-q') { vodTyping(e); return; }
     var k = e.keyCode;
     if (k === 461) k = K.BACK_ESC;                                   // LG webOS back key
-    if (isWebOS && k === 33) k = K.CH_UP;                            // LG remote CH+ / CH- arrive as PageUp / PageDown
-    if (isWebOS && k === 34) k = K.CH_DOWN;
+    if (k === 33) k = K.CH_UP;                                       // CH+ / CH- arrive as PageUp / PageDown on LG remotes and keyboards
+    if (k === 34) k = K.CH_DOWN;
     if (k === K.ENTER) {
       e.preventDefault();
       if (e.repeat || okDownAt) return;
@@ -1513,10 +1589,14 @@
     if (mode === 'player') {
       e.preventDefault();
       tsPeek();
+      if (zsOpen() && zsKey(k)) return;
       if (plOpen()) { plKey(k); return; }
       if (cuOpen() && cuKey(k)) return;
-      if ((k === K.LEFT || k === K.RIGHT) && current && (canCatchup(current) || current.vod)) { queueJump(k === K.LEFT ? -30 : 30); return; }   // ◀ back, ▶ forward (like any player)
-      if (k === K.UP || k === K.CH_UP) zap(1);          // up / CH+ = higher channel number, like a TV remote
+      var surf = current && !current.vod && !isRadio();
+      if ((k === K.LEFT || k === K.RIGHT) && current && (ts || current.vod)) { queueJump(k === K.LEFT ? -30 : 30); return; }   // watching back in time: ◀ back, ▶ forward
+      if (surf && (k === K.LEFT || k === K.RIGHT)) { zsShow(0); return; }                     // ◀ ▶ = the guide strip for this channel
+      if (surf && (k === K.UP || k === K.DOWN)) { zsShow(k === K.UP ? 1 : -1); return; }     // ▲▼ = look at other channels, no switching
+      if (k === K.UP || k === K.CH_UP) zap(1);          // CH+ = higher channel number, switches at once
       else if (k === K.DOWN || k === K.CH_DOWN) zap(-1);
       else showOSD();
       return;
