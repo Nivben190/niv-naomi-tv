@@ -1785,9 +1785,54 @@
   // if the window loses focus mid-press, don't get stuck
   window.addEventListener('blur', function () { okDownAt = 0; clearTimeout(okLongT); });
 
-  // pause when the TV app goes to background
+  // ---------- leaving the app while watching ----------
+  // TVs: pause. Phones: keep going — in a small floating window (picture-in-picture) or, with the screen off, as sound.
+  var inPip = false;
+  function canBg() {
+    if (!current || !isTouch) return false;
+    try { if (window.AndroidApp && AndroidApp.canBackground) return !!AndroidApp.canBackground(); } catch (e) {}
+    return isIOS;
+  }
+  function audible() { return !!current && !video.muted && (!video.paused || (isRadio() && $('stage').classList.contains('playing'))); }
+  function bgReport() {
+    try { if (window.AndroidApp && AndroidApp.setPlaying) AndroidApp.setPlaying(audible(), current ? current.name : ''); } catch (e) {}
+    try {                                                     // lock screen / notification controls on phones that show them
+      if ('mediaSession' in navigator && current) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: 'Hila TV', artwork: current.logo ? [{ src: current.logo, sizes: '512x512' }] : [] });
+      }
+    } catch (e) {}
+  }
+  ['playing', 'pause', 'volumechange', 'emptied'].forEach(function (ev) { video.addEventListener(ev, bgReport); });
+  window.tvPip = function (on) { inPip = !!on; document.body.classList.toggle('pip', inPip); if (on) { $('osd').classList.remove('show'); zsHide(); } };
+  window.tvStopBg = function () { video.pause(); stopActiveAudio && stopActiveAudio(); bgReport(); };
+  video.addEventListener('enterpictureinpicture', function () { inPip = true; });
+  video.addEventListener('leavepictureinpicture', function () { inPip = false; });
+  video.addEventListener('webkitpresentationmodechanged', function () { inPip = video.webkitPresentationMode === 'picture-in-picture'; });
+  try { video.setAttribute('autopictureinpicture', ''); video.autoPictureInPicture = true; video.setAttribute('x-webkit-airplay', 'allow'); } catch (e) {}
+  function pipSupported() {
+    if (window.AndroidApp && AndroidApp.enterPip) return true;
+    return !!(document.pictureInPictureEnabled || (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')));
+  }
+  function togglePip() {
+    try {
+      if (window.AndroidApp && AndroidApp.enterPip) { AndroidApp.enterPip(); return; }
+      if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
+        video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture'); return;
+      }
+      if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture();
+    } catch (e) { toast('הנגן הצף לא זמין במכשיר הזה'); }
+  }
+  if (isTouch && pipSupported()) document.documentElement.classList.add('pip-ok');
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { video.pause(); } else if (current) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+    if (document.hidden) {
+      if (audible() && (inPip || canBg())) {                      // keep playing outside the app
+        if (isIOS && !inPip && video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
+          try { video.webkitSetPresentationMode('picture-in-picture'); } catch (e) {}
+        }
+        return;
+      }
+      video.pause();
+    } else if (current) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
   });
 
   // ---------- touch & mouse ----------
@@ -1904,6 +1949,7 @@
       else if (t === 'fwd30') tsJump(30);
       else if (t === 'live') goLive();
       else if (t === 'fav') toggleFav(current || focusedChannel());
+      else if (t === 'pip') { togglePip(); return; }
       showCtrl(); return;
     }
     if (mode === 'player') { showOSD(); showCtrl(); }

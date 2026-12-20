@@ -2,6 +2,11 @@ package com.hila.livetv;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.util.Rational;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -17,12 +22,20 @@ import android.webkit.WebViewClient;
 
 /** Thin WebView shell around the shared www/ UI (assets/www). */
 public class MainActivity extends Activity {
+    static MainActivity instance;
     private WebView web;
+    private boolean isTv, playing, resumed, inPip;
+    private String playingName = "";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        instance = this;
+        isTv = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        // Android 13+: the "playing in the background" notification needs permission (asked once)
+        if (!isTv && Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
@@ -59,6 +72,12 @@ public class MainActivity extends Activity {
 
     /** Lets the page lock phones/tablets to landscape while a channel is full screen. */
     private class Bridge {
+        /** Phones only: playback may go on outside the app (floating window / sound with the screen off). */
+        @JavascriptInterface public boolean canBackground() { return !isTv; }
+        @JavascriptInterface public void setPlaying(final boolean on, final String name) {
+            runOnUiThread(() -> { playing = on; playingName = name == null ? "" : name; updatePip(); syncService(); });
+        }
+        @JavascriptInterface public void enterPip() { runOnUiThread(MainActivity.this::goPip); }
         @JavascriptInterface
         public void setLandscape(final boolean on) {
             if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return; // TVs are always landscape
@@ -69,6 +88,37 @@ public class MainActivity extends Activity {
     }
 
     private void js(String code) { web.evaluateJavascript(code, null); }
+
+    // ---------- floating window (picture-in-picture) ----------
+    private boolean pipOk() { return !isTv && Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE); }
+    private PictureInPictureParams pipParams() {
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9));
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(playing).setSeamlessResizeEnabled(true);
+        return b.build();
+    }
+    private void updatePip() { if (pipOk()) try { setPictureInPictureParams(pipParams()); } catch (Exception ignored) {} }
+    private void goPip() { if (pipOk()) try { enterPictureInPictureMode(pipParams()); } catch (Exception ignored) {} }
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); if (playing && Build.VERSION.SDK_INT < 31) goPip(); }
+    @Override public void onPictureInPictureModeChanged(boolean pip, Configuration c) {
+        super.onPictureInPictureModeChanged(pip, c);
+        inPip = pip;
+        js("window.tvPip && window.tvPip(" + pip + ")");
+        // the floating window was closed (not opened back to full screen): stop
+        if (!pip) web.postDelayed(() -> { if (!resumed) stopFromNotification(); }, 400);
+    }
+
+    // ---------- sound in the background (screen off / other apps): a foreground service keeps it alive ----------
+    private void syncService() {
+        if (isTv) return;
+        Intent i = new Intent(this, PlaybackService.class).putExtra("name", playingName);
+        try {
+            if (playing) { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); }
+            else stopService(i);
+        } catch (Exception ignored) {}
+    }
+    void stopFromNotification() {
+        runOnUiThread(() -> { js("window.tvStopBg && window.tvStopBg()"); playing = false; updatePip(); stopService(new Intent(this, PlaybackService.class)); });
+    }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
@@ -110,7 +160,8 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
 
-    @Override protected void onResume() { super.onResume(); hideSystemUi(); web.onResume(); js("window.tvResume && window.tvResume()"); }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); resumed = true; hideSystemUi(); web.onResume(); js("window.tvResume && window.tvResume()"); }
+    // on a phone that is playing, the page keeps running (floating window / sound); TVs pause as before
+    @Override protected void onPause() { resumed = false; if (isTv || !playing) web.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { stopService(new Intent(this, PlaybackService.class)); instance = null; if (web != null) web.destroy(); super.onDestroy(); }
 }

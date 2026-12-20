@@ -741,3 +741,9 @@ html.touch .card .c-prog i,html.touch .card .c-prog::after{bottom:-7px;height:3p
 #zs .zs-c.cur{background:rgba(255,255,255,.12);box-shadow:0 0 0 3px #e8b07a,0 10px 30px rgba(0,0,0,.5)}
 #zs .zs-desc.full{top:0;padding:12px 14px;display:flex;align-items:center;background:rgba(10,3,6,.86)}
 #zs .zs-desc.full .zs-dt{max-height:146px}
+/* picture-in-picture (Android app): only the picture, nothing else */
+body.pip #topbar,body.pip #rows-viewport,body.pip #osd,body.pip #zs,body.pip #tctrl,body.pip #tsbar,body.pip #plist,body.pip #cubar,body.pip .hero-info,body.pip #hero-info{display:none!important}
+body.pip #stage{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;margin:0!important;border-radius:0!important;z-index:50}
+body.pip video{object-fit:contain}
+#tctrl .only-pip{display:none}
+html.pip-ok #tctrl .only-pip{display:inline-flex}
