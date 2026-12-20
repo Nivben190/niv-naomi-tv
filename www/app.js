@@ -1841,10 +1841,11 @@
   function togglePip() {
     try {
       if (window.AndroidApp && AndroidApp.enterPip) { AndroidApp.enterPip(); return; }
+      // iPhone app saved on the home screen: Safari gives it no floating window, so go straight (within the tap) to the phone's own player
+      if (isIOS && (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches)) { iosNative(); return; }
       if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
         var want = video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
         try { video.webkitSetPresentationMode(want); } catch (e) { iosNative(); return; }
-        if (want === 'picture-in-picture') setTimeout(function () { if (video.webkitPresentationMode !== 'picture-in-picture') iosNative(); }, 800);
         return;
       }
       if (document.pictureInPictureElement) { document.exitPictureInPicture(); return; }
