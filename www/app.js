@@ -564,9 +564,11 @@
     var cls = 'card' + (favs.indexOf(ch.key) >= 0 ? ' is-fav' : '') + (dead[ch.key] ? ' dead' : '') + (current && current.key === ch.key ? ' playing-now' : '') + (picked === ch ? ' picked' : '');
     var bg = ch.logo ? '' : ' style="background:linear-gradient(135deg,hsl(' + hue(ch.name) + ',55%,32%),hsl(' + (hue(ch.name) + 40) % 360 + ',60%,18%))"';
     var ep = cardEpg(ch); if (ep) cls += ' has-prog';
-    return '<div class="' + cls + '" data-k="' + esc(ch.key) + '"' + bg + '><span class="num">' + ch.num + '</span><span class="star">★</span><div class="logo">' + logo + '</div><div class="name">' + esc(ch.name) + '</div>' + ep + '</div>';
+    return '<div class="' + cls + '" data-k="' + esc(ch.key) + '"' + bg + '><span class="num">' + ch.num + '</span><span class="star">★</span><div class="logo">' + logo + '</div><div class="name">' + esc(shortName(ch)) + '</div>' + ep + '</div>';
   }
 
+  // "FreeTV" in a channel's name only takes room (its logo says it already)
+  function shortName(ch) { return (ch.name || '').replace(/^\s*free\s*tv\s+/i, '').replace(/\s+free\s*tv\s*$/i, '') || ch.name; }
   function cardEpg(ch) {
     var nn = nowNext(ch); if (!nn || !nn.now) return '';
     return '<div class="c-prog"><span>' + esc(nn.now.t) + '</span><i style="width:' + pct(nn.now) + '%"></i></div>';
@@ -1298,7 +1300,7 @@
         (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onload="logoFit(this,.6)" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
     };
     var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
-      '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs"><div class="zs-track">';
+      '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(shortName(zsCh)) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs"><div class="zs-track">';
     if (!zsProgs.length) html += '<div class="zs-p f empty"><div class="zs-img">' + (zsCh.logo ? '<img src="' + esc(zsCh.logo) + '" alt="">' : '') + '</div><div class="zs-t">אין מידע על התוכניות</div><div class="zs-r">OK — מעבר לערוץ</div></div>';
     for (var k = 0; k < zsProgs.length; k++) {
       var p = zsProgs[k], live = p.s <= Date.now() && Date.now() < p.e;
