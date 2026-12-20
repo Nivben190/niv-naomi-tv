@@ -747,3 +747,4 @@ body.pip #stage{position:fixed!important;top:0!important;left:0!important;width:
 body.pip video{object-fit:contain}
 #tctrl .only-pip{display:none}
 html.pip-ok #tctrl .only-pip{display:inline-flex}
+#dbglog{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.93);color:#9f9;font:11px/1.35 monospace;white-space:pre-wrap;direction:ltr;text-align:left;padding:10px;overflow:auto}

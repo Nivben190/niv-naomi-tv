@@ -1844,10 +1844,11 @@
     try { sup = v.webkitSupportsPresentationMode ? String(v.webkitSupportsPresentationMode('picture-in-picture')) : 'none'; } catch (e) { sup = 'err'; }
     var info = 'v' + verText() + ' | ' + path + (err ? ' ✗ ' + err : '') + ' | sup=' + sup + ' | std=' + !!document.pictureInPictureEnabled +
       ' | sa=' + !!navigator.standalone + ' | fs=' + !!v.webkitEnterFullscreen + ' | rs=' + v.readyState + ' | src=' + (v.currentSrc ? 'yes' : 'no');
-    longToast(info);
+    longToast(info); dlog(info);
     setTimeout(function () { longToast(info + ' || אחרי: mode=' + (v.webkitPresentationMode || '-') + ' | fs=' + !!v.webkitDisplayingFullscreen + ' | pipEl=' + !!document.pictureInPictureElement); }, 1500);
   }
   function togglePip() {
+    dlog('tap-pip');
     try {
       if (window.AndroidApp && AndroidApp.enterPip) { AndroidApp.enterPip(); return; }
       // iPhone app saved on the home screen: Safari gives it no floating window, so go straight (within the tap) to the phone's own player
@@ -1872,9 +1873,35 @@
         }
         return;
       }
+      if (isIOS) return;                                       // iPhone: iOS itself decides (floating window keeps going)
       video.pause();
     } else if (current) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
   });
+  // ---------- event log for testing on a phone (tap the version label 5 times to see it) ----------
+  var dbg = load('tv.dbg', []) || [];
+  function dlog(m) {
+    var d = new Date(), t = ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + '.' + ('00' + d.getMilliseconds()).slice(-3).slice(0, 1);
+    dbg.push(t + ' ' + m + ' [' + (video.paused ? 'P' : '▶') + (video.muted ? 'M' : '') + ' ' + (video.webkitPresentationMode || '') + (video.webkitDisplayingFullscreen ? ' FS' : '') + (document.hidden ? ' H' : '') + ']');
+    if (dbg.length > 80) dbg = dbg.slice(-80);
+    try { localStorage.setItem('tv.dbg', JSON.stringify(dbg)); } catch (e) {}
+  }
+  window.tvLog = dlog;
+  ['visibilitychange', 'pagehide', 'pageshow', 'freeze', 'resume'].forEach(function (ev) { document.addEventListener(ev, function () { dlog(ev); }); window.addEventListener(ev, function () { if (ev === 'pagehide' || ev === 'pageshow') dlog('w-' + ev); }); });
+  ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'error', 'emptied', 'webkitbeginfullscreen', 'webkitendfullscreen',
+   'webkitpresentationmodechanged', 'enterpictureinpicture', 'leavepictureinpicture', 'volumechange'].forEach(function (ev) { video.addEventListener(ev, function () { dlog('v:' + ev); }); });
+  window.addEventListener('error', function (e) { dlog('ERR ' + (e.message || '')); });
+  dlog('start ' + navigator.userAgent.replace(/^.*?\(/, '(').slice(0, 70) + ' sa=' + !!navigator.standalone);
+  var verTaps = 0, verTapT = null;
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#ver')) return;
+    verTaps++; clearTimeout(verTapT); verTapT = setTimeout(function () { verTaps = 0; }, 1500);
+    if (verTaps >= 5) { verTaps = 0; showLog(); }
+  }, true);
+  function showLog() {
+    var o = document.getElementById('dbglog');
+    if (!o) { o = document.createElement('div'); o.id = 'dbglog'; document.body.appendChild(o); o.addEventListener('click', function () { o.remove(); }); }
+    o.textContent = dbg.slice(-45).join('\n');
+  }
 
   // ---------- touch & mouse ----------
   function enterFullscreen() {
