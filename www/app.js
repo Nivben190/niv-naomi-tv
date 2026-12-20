@@ -507,7 +507,7 @@
   function refreshCards() { rendered = {}; ensureRendered(); applyFocus(); }
 
   // ---------- focus ----------
-  var STEP = 256 + 22, ROW_H = 246;
+  var STEP = 256 + 22, ROW_H = 262;
   function focusedChannel() { var row = rows[focus.r]; return row && row.items[focus.c]; }
 
   function applyFocus() {
@@ -1193,6 +1193,9 @@
     for (var i = 0; i < zsProgs.length; i++) if (zsProgs[i].e > now) { zsF = i; break; }
   }
   function zsArm() { clearTimeout(zsT); zsT = setTimeout(zsHide, 9000); }
+  function zsHideNow() {                                       // gone at once, so nothing of it shows under the channel banner
+    var z = $('zs'); z.style.transition = 'none'; zsHide(); void z.offsetWidth; z.style.transition = '';
+  }
   function zsHide() { clearTimeout(zsT); clearTimeout(zsDescT); $('zs').classList.remove('show'); zsCh = null; }
   function zsLabel(p, i) {
     var now = Date.now();
@@ -1283,7 +1286,7 @@
     return false;
   }
   function zsOK() {
-    var ch = zsCh, p = zsProgs[zsF], now = Date.now(); zsHide();
+    var ch = zsCh, p = zsProgs[zsF], now = Date.now(); zsHideNow();
     if (!ch) return;
     if (p && p.e <= now) {                                   // an earlier programme: watch it from its start, where possible
       if (canCatchup(ch)) { if (ch !== current) play(ch, zsList, false); playAt(ch, p.s); return; }

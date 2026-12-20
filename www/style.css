@@ -11,7 +11,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :root{
   --ink:#0d0609; --panel:#1c0d14; --line:rgba(255,255,255,.08);
   --text:#f3f1ec; --dim:#9aa0ad; --accent:#c2335f; --accent2:#e8b07a; --cool:#5a1838;
-  --card-w:256px; --card-h:170px; --gap:22px; --row-h:246px;
+  --card-w:256px; --card-h:186px; --gap:22px; --row-h:262px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:Heebo,"Noto Sans Hebrew","SamsungOne",Arial,sans-serif;color:var(--text);cursor:none}
@@ -706,3 +706,8 @@ html.touch .card .name{height:24px}
 #zs .zs-track{position:absolute;right:16px;bottom:6px;width:-webkit-max-content;width:max-content;display:-webkit-box;display:-webkit-flex;display:flex;flex-direction:row;direction:rtl}
 #zs .zs-track>.zs-p{margin-left:22px}
 #zs .zs-track{gap:0}
+/* programme name on the cards: a size that reads from the sofa */
+.card .c-prog{height:50px;font-size:18px}
+.card .c-prog span{line-height:1.2}
+.card.has-prog .logo{bottom:92px}
+#zs:not(.show){visibility:hidden;transition:opacity .25s,transform .25s,visibility 0s .25s}
