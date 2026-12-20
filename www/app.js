@@ -2720,26 +2720,47 @@
   // version at the next quiet moment (coming back to the app, or a minute without key presses on the channel list)
   var lastInput = Date.now(), lastCheck = 0, resumedAt = Date.now(), cameBack = false;
   ['keydown', 'touchstart', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { lastInput = Date.now(); }, true); });
+  var checking = false;
   function checkUpdate() {
-    if (updateReady || Date.now() - lastCheck < 60000) return;
-    lastCheck = Date.now();
+    if (updateReady || checking || Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now(); checking = true;
+    setTimeout(function () { checking = false; }, 30000);
     var mine = window.APP_V || 0;
     get(UPDATE_BASE + 'version.json?t=' + Date.now(), false, function (x) {
-      if (!x) return;
-      var v = 0; try { v = JSON.parse(x.responseText).v; } catch (e) { return; }
-      if (!(v > mine)) return;
+      if (!x) { checking = false; return; }
+      var v = 0; try { v = JSON.parse(x.responseText).v; } catch (e) { checking = false; return; }
+      if (!(v > mine)) { checking = false; return; }
       var have = +(localStorage.getItem('tv.code.v')) || 0;
-      if (v <= have) { updateReady = true; return; }            // already downloaded, just not running yet
+      if (v <= have && localStorage.getItem('tv.code.html')) { updateReady = true; checking = false; return; }   // already downloaded, just not running yet
       get(UPDATE_BASE + 'bundle.html?v=' + v, false, function (y) {
+        checking = false;
         if (!y || y.responseText.indexOf('<!--live-tv-app-->') < 0) return;
+        if (y.responseText.indexOf('window.APP_V = ' + v) < 0 && y.responseText.indexOf('APP_V=' + v) < 0 && /APP_V\s*=\s*(\d+)/.test(y.responseText) && +RegExp.$1 !== v) return;   // a stale copy: try again later
         try { localStorage.setItem('tv.code.html', y.responseText); localStorage.setItem('tv.code.v', String(v)); updateReady = true; } catch (e) {}
         // just came back to the app and still on the channel list: switch now, not on the next visit
         if (updateReady && Date.now() - resumedAt < 20000 && (cameBack || mode === 'browse')) applyUpdate();
       });
     });
   }
+  // right before switching, one more look: if an even newer version came out meanwhile, take that one, so the
+  // switch always goes straight to the newest (never one version, then another, then another)
+  var applying = false;
   function applyUpdate() {
-    if (!updateReady) return;
+    if (!updateReady || applying) return;
+    applying = true;
+    var have = +(localStorage.getItem('tv.code.v')) || 0, done = false;
+    var go = function () { if (done) return; done = true; applyNow(); };
+    setTimeout(go, 3000);
+    get(UPDATE_BASE + 'version.json?t=' + Date.now(), false, function (x) {
+      var v = 0; try { v = JSON.parse(x.responseText).v; } catch (e) {}
+      if (!(v > have)) { go(); return; }
+      get(UPDATE_BASE + 'bundle.html?v=' + v, false, function (y) {
+        if (y && y.responseText.indexOf('<!--live-tv-app-->') > 0) { try { localStorage.setItem('tv.code.html', y.responseText); localStorage.setItem('tv.code.v', String(v)); } catch (e) {} }
+        go();
+      });
+    });
+  }
+  function applyNow() {
     try {
       localStorage.setItem('tv.justUpdated', '1');
       if (mode === 'player' && current) localStorage.setItem('tv.resume', JSON.stringify({ k: current.key, t: Date.now() }));
@@ -2794,7 +2815,7 @@
       while (a1.length < a2.length) a1.unshift(' ');
       for (var j = 0; j < a2.length; j++) {
         var o = a1[j + a1.length - a2.length], nw = a2[j];
-        if (o !== nw) slots += '<span class="uc-slot"><b style="animation-delay:' + (0.35 + k++ * 0.14).toFixed(2) + 's"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
+        if (o !== nw) slots += '<span class="uc-slot"><b style="animation-delay:0.35s"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
         else slots += '<span class="uc-slot"><span>' + nw + '</span></span>';
       }
       if (newV) c.querySelector('.uc-ver').innerHTML = slots;

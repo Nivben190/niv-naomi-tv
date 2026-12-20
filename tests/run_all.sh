@@ -18,6 +18,7 @@ build 1000
 run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| update moment: v1" python3 update2.py
 run "All: news at the end of the main row, no foreign news" "ROWS_NEWS PASS" python3 rows_news_test.py
 run "All: surf channels without switching (▲▼ ◀▶ OK)"     "ZS PASS" python3 zs_test.py
+run "All: many versions meanwhile -> one switch to newest" "UPDATE4 final=V-3000 reloads=1" python3 update4.py
 run "All: one start is enough to update"                  "fresh start with an update online: UPDATED-2000 2000" python3 update2.py
 run "All: update while open never cuts the channel"       "watching 15s after update: version 1000, player True, video moving True" python3 update3.py
 run "All: update applied back on the list, same spot"       "back to list: version 2000, same channel focused True" python3 update3.py
