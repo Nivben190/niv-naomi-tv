@@ -1167,6 +1167,11 @@
   // that channel's programmes (now, next, later; earlier ones too where catch-up exists). Nothing changes until OK.
   // CH+ / CH- still switch straight away.
   var zsCh = null, zsList = [], zsProgs = [], zsF = 0, zsT = null;
+  // a programme picture that doesn't load: the channel's logo in its place
+  window.zsImgFail = function (im) {
+    var fb = im.getAttribute('data-fb'); im.removeAttribute('data-fb');
+    if (fb) { im.parentNode.parentNode.classList.add('logo'); im.src = fb; } else im.style.visibility = 'hidden';
+  };
   function zsOpen() { return $('zs').classList.contains('show'); }
   function zsShow(dirCh) {
     zsList = byNum(); if (zsList.indexOf(current) < 0) zsList = currentList || all;
@@ -1207,7 +1212,7 @@
       var p = zsProgs[k], live = p.s <= Date.now() && Date.now() < p.e;
       var img = p.i || zsCh.logo || '';
       html += '<div class="zs-p' + (k === zsF ? ' f' : '') + (img === p.i && p.i ? '' : ' logo') + '"><div class="zs-lab">' + zsLabel(p, k) + '</div>' +
-        '<div class="zs-img">' + (img ? '<img src="' + esc(img) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '') +
+        '<div class="zs-img">' + (img ? '<img src="' + esc(img) + '" alt="" data-fb="' + esc(img === zsCh.logo ? '' : (zsCh.logo || '')) + '" onerror="zsImgFail(this)">' : '') +
         (live ? '<div class="zs-bar"><i style="width:' + pct(p) + '%"></i></div>' : '') + '</div>' +
         '<div class="zs-t">' + esc(p.t) + '</div><div class="zs-r">' + rng(p) + '</div></div>';
     }
