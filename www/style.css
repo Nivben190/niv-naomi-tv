@@ -737,3 +737,5 @@ html.touch .card .c-prog i,html.touch .card .c-prog::after{bottom:-7px;height:3p
 #osd{background:linear-gradient(0deg,rgba(8,2,5,.96) 0,rgba(8,2,5,.9) 55%,rgba(8,2,5,.6) 80%,transparent);padding-top:90px}
 #osd,#osd .osd-keys span{text-shadow:0 1px 3px rgba(0,0,0,.9)}
 #osd .osd-keys span{background:rgba(0,0,0,.45);padding:4px 10px;border-radius:8px}
+/* the highlighted channel in the strip: a dark tile with a bright frame, so red / pink logos stay visible */
+#zs .zs-c.cur{background:rgba(255,255,255,.12);box-shadow:0 0 0 3px #e8b07a,0 10px 30px rgba(0,0,0,.5)}
