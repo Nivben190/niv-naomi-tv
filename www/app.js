@@ -471,7 +471,7 @@
   window.logoFit = function (im, share) {
     var box = im.parentNode; if (!box || !im.naturalWidth) return;
     var bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
-    var r = im.naturalWidth / im.naturalHeight, area = bw * bh * (share || 0.42);
+    var r = im.naturalWidth / im.naturalHeight, area = bw * bh * (share || 0.56);
     var w = Math.sqrt(area * r), h = w / r;
     if (w > bw) { w = bw; h = w / r; } if (h > bh) { h = bh; w = h * r; }
     im.style.maxWidth = 'none'; im.style.maxHeight = 'none'; im.style.width = Math.round(w) + 'px'; im.style.height = Math.round(h) + 'px';
@@ -1239,7 +1239,7 @@
     var i = zsList.indexOf(zsCh), n = zsList.length;
     var chCell = function (c, cls) {
       return '<div class="zs-c ' + cls + '">' +
-        (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onload="logoFit(this,.5)" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
+        (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onload="logoFit(this,.6)" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
     };
     var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
       '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs"><div class="zs-track">';
