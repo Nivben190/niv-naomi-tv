@@ -22,6 +22,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: python3 tools/tivimate_playlist.py www/tivimate-il.m3u
+      - name: Even channel logos (trimmed, self-hosted)
+        continue-on-error: true
+        timeout-minutes: 6
+        run: pip install -q pillow && python3 tools/make_logos.py
       - name: Short install address for TVs (hilajamal.github.io/live-tv/tv.apk)
         continue-on-error: true
         run: curl -fsSL -o www/tv.apk https://github.com/hilajamal/live-tv/releases/latest/download/LiveTV.apk

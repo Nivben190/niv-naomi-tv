@@ -448,7 +448,36 @@
 
   // ---------- rows ----------
   function byKey(k) { for (var i = 0; i < all.length; i++) if (all[i].key === k) return all[i]; return null; }
+  // ---------- even logos: trimmed copies hosted with the app (tools/make_logos.py), drawn at one visual size ----------
+  var LOGO_BASE = 'https://hilajamal.github.io/live-tv/', logoMap = load('tv.logos', null) || {};
+  function evenLogos() {
+    all.forEach(function (c) { var m = logoMap[c.orgLogo || c.logo]; if (m) { if (!c.orgLogo) c.orgLogo = c.logo; c.logo = LOGO_BASE + m; } });
+  }
+  function loadLogoMap() {
+    var x = new XMLHttpRequest();
+    x.open('GET', LOGO_BASE + 'logos.json?d=' + new Date().toDateString().replace(/ /g, ''), true);
+    x.onload = function () {
+      if (x.status !== 200) return;
+      try {
+        var m = JSON.parse(x.responseText); if (JSON.stringify(m) === JSON.stringify(logoMap)) return;
+        logoMap = m; save('tv.logos', m);
+        if (mode === 'browse' && all.length) { evenLogos(); rendered = {}; renderRows(); applyFocus(); }
+      } catch (e) {}
+    };
+    x.send();
+  }
+  setTimeout(loadLogoMap, 4000);
+  // every logo gets the same amount of picture: a wide one is drawn wide and low, a square one smaller and taller
+  window.logoFit = function (im, share) {
+    var box = im.parentNode; if (!box || !im.naturalWidth) return;
+    var bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
+    var r = im.naturalWidth / im.naturalHeight, area = bw * bh * (share || 0.42);
+    var w = Math.sqrt(area * r), h = w / r;
+    if (w > bw) { w = bw; h = w / r; } if (h > bh) { h = bh; w = h * r; }
+    im.style.maxWidth = 'none'; im.style.maxHeight = 'none'; im.style.width = Math.round(w) + 'px'; im.style.height = Math.round(h) + 'px';
+  };
   function buildRows() {
+    evenLogos();
     rows = [];
     var f = favs.map(byKey).filter(Boolean);
     var r = recent.map(byKey).filter(Boolean);
@@ -474,7 +503,7 @@
 
   function cardHTML(ch) {
     var logo = ch.logo
-      ? '<img loading="lazy" src="' + esc(ch.logo) + '" onerror="this.parentNode.innerHTML=\'<span class=mono>' + esc(monoOf(ch)) + '</span>\'">'
+      ? '<img loading="lazy" src="' + esc(ch.logo) + '" onload="logoFit(this)" onerror="this.parentNode.innerHTML=\'<span class=mono>' + esc(monoOf(ch)) + '</span>\'">'
       : '<span class="mono' + (monoOf(ch).length > 3 ? ' sm' : '') + '">' + esc(monoOf(ch)) + '</span>';
     var cls = 'card' + (favs.indexOf(ch.key) >= 0 ? ' is-fav' : '') + (dead[ch.key] ? ' dead' : '') + (current && current.key === ch.key ? ' playing-now' : '') + (picked === ch ? ' picked' : '');
     var bg = ch.logo ? '' : ' style="background:linear-gradient(135deg,hsl(' + hue(ch.name) + ',55%,32%),hsl(' + (hue(ch.name) + 40) % 360 + ',60%,18%))"';
@@ -1210,7 +1239,7 @@
     var i = zsList.indexOf(zsCh), n = zsList.length;
     var chCell = function (c, cls) {
       return '<div class="zs-c ' + cls + '">' +
-        (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
+        (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onload="logoFit(this,.5)" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
     };
     var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
       '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs"><div class="zs-track">';
