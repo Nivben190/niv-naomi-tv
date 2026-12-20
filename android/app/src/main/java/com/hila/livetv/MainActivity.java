@@ -44,6 +44,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         instance = this;
+        final java.io.File crashFile = new java.io.File(getFilesDir(), "crash.txt");
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, ex) -> {
+            try (java.io.PrintWriter w = new java.io.PrintWriter(new java.io.FileWriter(crashFile))) { ex.printStackTrace(w); } catch (Exception ignored) {}
+            if (prev != null) prev.uncaughtException(t, ex);
+        });
         isTv = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
         // Android 13+: the "playing in the background" notification needs permission (asked once)
         if (!isTv && Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
@@ -73,6 +79,16 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideSystemUi();
         web.loadUrl("file:///android_asset/www/index.html");
+        if (crashFile.exists()) {
+            try {
+                byte[] buf = new byte[(int) Math.min(crashFile.length(), 8000)];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(crashFile)) { int n = in.read(buf); if (n < 0) n = 0; buf = java.util.Arrays.copyOf(buf, n); }
+                String txt = new String(buf).replace("\n", " | ");
+                crashFile.delete();
+                final String msg = txt.length() > 600 ? txt.substring(0, 600) : txt;
+                web.postDelayed(() -> log("LAST CRASH: " + msg), 6000);
+            } catch (Exception ignored) {}
+        }
         web.requestFocus();
     }
 
@@ -88,7 +104,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean canBackground() { return !isTv; }
         @JavascriptInterface public void setPlaying(final boolean on, final String name) { setPlaying(on, name, null); }
         @JavascriptInterface public void setPlaying(final boolean on, final String name, final String url) {
-            runOnUiThread(() -> { playing = on; playingName = name == null ? "" : name; if (url != null && !url.isEmpty()) playingUrl = url; updatePip(); syncService(); });
+            runOnUiThread(() -> { if (playing != on) log("playing=" + on); playing = on; playingName = name == null ? "" : name; if (url != null && !url.isEmpty()) playingUrl = url; updatePip(); syncService(); });
         }
         @JavascriptInterface public void enterPip() { runOnUiThread(MainActivity.this::goPip); }
         @JavascriptInterface
@@ -110,11 +126,12 @@ public class MainActivity extends Activity {
         return b.build();
     }
     private void updatePip() { if (pipOk()) try { setPictureInPictureParams(pipParams()); } catch (Exception ignored) {} }
-    private void goPip() { if (pipOk()) try { enterPictureInPictureMode(pipParams()); } catch (Exception ignored) {} }
-    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); if (playing && Build.VERSION.SDK_INT < 31) goPip(); }
+    private void goPip() { if (pipOk()) try { log("enter pip ok=" + enterPictureInPictureMode(pipParams())); } catch (Exception e) { log("pip error " + e); } }
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); log("leave playing=" + playing + " pipOk=" + pipOk()); if (playing && Build.VERSION.SDK_INT < 31) goPip(); }
     @Override public void onPictureInPictureModeChanged(boolean pip, Configuration c) {
         super.onPictureInPictureModeChanged(pip, c);
         inPip = pip;
+        log("pip=" + pip + " resumed=" + resumed);
         js("window.tvPip && window.tvPip(" + pip + ")");
         if (!pip && !resumed) pipLeftAt = System.currentTimeMillis();   // closed, or opened back to full screen (onResume tells)
     }
@@ -126,7 +143,7 @@ public class MainActivity extends Activity {
         try {
             if (playing) { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); }
             else stopService(i);
-        } catch (Exception ignored) {}
+        } catch (Exception e) { log("service error " + e); }
     }
     void stopFromNotification() {
         runOnUiThread(() -> { js("window.tvStopBg && window.tvStopBg()"); playing = false; web.keepAlive = false; updatePip(); stopService(new Intent(this, PlaybackService.class)); });
@@ -174,9 +191,14 @@ public class MainActivity extends Activity {
 
     // screen off / app in the background while playing: the stream moves to the native player in the service (sound),
     // and back to the page when the app is on screen again
+    private void log(String m) { try { js("window.tvLog && window.tvLog(" + org.json.JSONObject.quote("android: " + m) + ")"); } catch (Exception ignored) {} }
     @Override protected void onStop() {
         super.onStop();
+        boolean screenOn = true;
+        try { screenOn = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive(); } catch (Exception ignored) {}
+        log("onStop playing=" + playing + " pip=" + inPip + " screenOn=" + screenOn + " url=" + !playingUrl.isEmpty());
         if (isTv || !playing) return;
+        if (inPip && screenOn) return;                          // the floating window is showing: the page keeps playing in it
         if (System.currentTimeMillis() - pipLeftAt < 1500) { stopFromNotification(); return; }   // the floating window was closed
         if (playingUrl.isEmpty()) return;
         js("window.tvBgHandoff && window.tvBgHandoff()");
