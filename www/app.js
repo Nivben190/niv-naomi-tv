@@ -199,6 +199,7 @@
     var n = (c.orig || '') + ' ' + c.name;
     if (/i24/i.test(n) && !/עברית|hebrew/i.test(n)) return false;      // i24 only in Hebrew
     if (/ערוץ 24 צרפת/.test(n)) return false;
+    if (/(^|\s)(ערוץ הכלכלה|ערוץ הקומדיה|Economy Channel|Comedy Channel|Reality Channel|Vacation Channel|RTG\b)/i.test(n)) return false;   // no guide for these (removed at Hila's request, Dec 2026)
     var g = groupOf(c);
     return g !== 'world' && g !== 'religious';                               // no "other languages" or "religion" rows (Hila's choice)
   }
