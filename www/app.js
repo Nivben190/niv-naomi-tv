@@ -578,13 +578,12 @@
     renderRadioNow(ch);
     var img = $('stage-logo'), mono = $('stage-mono');
     stage.style.background = 'radial-gradient(circle at 50% 40%,hsl(' + hue(ch.name) + ',45%,22%),#000 75%)';
-    // the monogram shows at once and stays until the logo has really loaded: never an empty screen
-    mono.textContent = monoOf(ch);
+    // the monogram only where there is no logo, or the logo fails: never both on screen (a cached logo may never fire onload)
     mono.style.fontSize = monoOf(ch).length > 3 ? '120px' : '';
     img.onerror = function () { img.style.display = 'none'; mono.textContent = monoOf(ch); };
-    img.onload = function () { if (img.style.display !== 'none') mono.textContent = ''; };
-    if (ch.logo) { img.style.display = ''; img.src = ch.logo; }
-    else { img.style.display = 'none'; img.removeAttribute('src'); }
+    img.onload = null;
+    if (ch.logo) { mono.textContent = ''; img.style.display = ''; if (img.getAttribute('src') !== ch.logo) img.src = ch.logo; }
+    else { mono.textContent = monoOf(ch); img.style.display = 'none'; img.removeAttribute('src'); }
     stage.classList.remove('playing');
   }
 
