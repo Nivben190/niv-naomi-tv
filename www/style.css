@@ -699,3 +699,10 @@ html.touch .card .name{height:24px}
 /* the summary: the clamp sits on an inner line box with a hard height, so no half line shows on older TV browsers */
 #zs .zs-desc{display:block;-webkit-line-clamp:unset}
 #zs .zs-desc span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:4.05em;line-height:1.35}
+#zs .zs-desc{display:block}
+#zs .zs-dt{display:block;font-size:18px;line-height:24px;max-height:74px;overflow:hidden}
+/* the programme track is anchored to the right edge explicitly (older TV browsers lay out an overflowing right-to-left row differently) */
+#zs .zs-progs{display:block;position:relative;height:316px;align-self:flex-end;padding:0}
+#zs .zs-track{position:absolute;right:16px;bottom:6px;width:-webkit-max-content;width:max-content;display:-webkit-box;display:-webkit-flex;display:flex;flex-direction:row;direction:rtl}
+#zs .zs-track>.zs-p{margin-left:22px}
+#zs .zs-track{gap:0}

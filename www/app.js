@@ -1244,8 +1244,17 @@
     zsDescT = setTimeout(function () {
       var p = zsProgs[zsF], box = $('zs').querySelector('.zs-p.f .zs-img');
       if (!p || !p.d || !box || !zsOpen() || box.querySelector('.zs-desc')) return;
-      var d = document.createElement('div'); d.className = 'zs-desc'; var dt = document.createElement('span'); dt.textContent = p.d; d.appendChild(dt);
-      box.appendChild(d); requestAnimationFrame(function () { d.classList.add('show'); });
+      var d = document.createElement('div'); d.className = 'zs-desc'; var dt = document.createElement('div'); dt.className = 'zs-dt'; d.appendChild(dt);
+      box.appendChild(d);
+      // up to 3 whole lines, cut at a word with "…" (measured, so it works the same on every TV browser)
+      var words = p.d.split(/\s+/), max = Math.round(parseFloat(getComputedStyle(dt).lineHeight) * 3 + 2) || 76;
+      dt.textContent = p.d;
+      if (dt.scrollHeight > max) {
+        var lo = 0, hi = words.length;
+        while (lo < hi) { var mid = (lo + hi + 1) >> 1; dt.textContent = words.slice(0, mid).join(' ') + '…'; if (dt.scrollHeight > max) hi = mid - 1; else lo = mid; }
+        dt.textContent = words.slice(0, lo).join(' ') + '…';
+      }
+      requestAnimationFrame(function () { d.classList.add('show'); });
       zsArm();                                                     // give time to read it
     }, 1500);
   }
