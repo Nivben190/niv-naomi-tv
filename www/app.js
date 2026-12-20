@@ -505,7 +505,7 @@
   function refreshCards() { rendered = {}; ensureRendered(); applyFocus(); }
 
   // ---------- focus ----------
-  var STEP = 256 + 22, ROW_H = 226;
+  var STEP = 256 + 22, ROW_H = 246;
   function focusedChannel() { var row = rows[focus.r]; return row && row.items[focus.c]; }
 
   function applyFocus() {
@@ -1180,7 +1180,8 @@
     if (dirCh) { var i = zsList.indexOf(zsCh); zsCh = zsList[(i + dirCh + zsList.length) % zsList.length]; }
     zsLoadProgs();
     $('zs').classList.add('show'); $('osd').classList.remove('show');
-    zsPaint(); zsArm();
+    zsPaint(); zsArm(); zsPrefetch();
+    if (dirCh) { var cc = $('zs').querySelector('.zs-chs'); cc.classList.add(dirCh > 0 ? 'go-up' : 'go-down'); }
   }
   function zsLoadProgs() {
     var list = (zsCh && epg[epgOf[zsCh.key]]) || [], now = Date.now();
@@ -1199,6 +1200,8 @@
     if (nn === p) return 'הבא';
     return dayName(p.s) === 'היום' ? 'בהמשך' : dayName(p.s);
   }
+  // the whole programme row is drawn once per channel; ◀ ▶ only slide it (GPU transform) and move the highlight
+  var ZS_STEP = 352;                                           // card width + gap
   function zsPaint() {
     var i = zsList.indexOf(zsCh), n = zsList.length;
     var chCell = function (c, cls) {
@@ -1206,35 +1209,65 @@
         (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
     };
     var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
-      '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs">';
+      '<div class="zs-name">' + (zsCh.num ? '<span class="zs-n">' + zsCh.num + '</span>' : '') + esc(zsCh.name) + (zsCh === current ? ' <small>· כאן עכשיו</small>' : '') + '</div></div><div class="zs-progs"><div class="zs-track">';
     if (!zsProgs.length) html += '<div class="zs-p f empty"><div class="zs-img">' + (zsCh.logo ? '<img src="' + esc(zsCh.logo) + '" alt="">' : '') + '</div><div class="zs-t">אין מידע על התוכניות</div><div class="zs-r">OK — מעבר לערוץ</div></div>';
-    for (var k = zsF; k < Math.min(zsProgs.length, zsF + 4); k++) {
+    for (var k = 0; k < zsProgs.length; k++) {
       var p = zsProgs[k], live = p.s <= Date.now() && Date.now() < p.e;
-      var img = p.i || zsCh.logo || '';
+      var img = p.i || zsCh.logo || '', near = Math.abs(k - zsF) <= 5;
       html += '<div class="zs-p' + (k === zsF ? ' f' : '') + (img === p.i && p.i ? '' : ' logo') + '"><div class="zs-lab">' + zsLabel(p, k) + '</div>' +
-        '<div class="zs-img">' + (img ? '<img src="' + esc(img) + '" alt="" data-fb="' + esc(img === zsCh.logo ? '' : (zsCh.logo || '')) + '" onerror="zsImgFail(this)">' : '') +
+        '<div class="zs-img">' + (img ? '<img ' + (near ? 'src' : 'data-src') + '="' + esc(img) + '" alt="" data-fb="' + esc(img === zsCh.logo ? '' : (zsCh.logo || '')) + '" onerror="zsImgFail(this)">' : '') +
         (live ? '<div class="zs-bar"><i style="width:' + pct(p) + '%"></i></div>' : '') + '</div>' +
         '<div class="zs-t">' + esc(p.t) + '</div><div class="zs-r">' + rng(p) + '</div></div>';
     }
-    html += '</div><div class="zs-keys">▲▼ ערוצים · ◀ ▶ תוכניות · OK צפייה · חזור — סגירה</div>';
+    html += '</div></div><div class="zs-keys">▲▼ ערוצים · ◀ ▶ תוכניות · OK צפייה · חזור — סגירה</div>';
     $('zs').innerHTML = html;
-    // a short summary, only after resting on a card for a moment, only on that card
+    var tr = $('zs').querySelector('.zs-track'); tr.style.transition = 'none'; tr.style.transform = 'translateX(' + (zsF * ZS_STEP) + 'px)';
+    void tr.offsetWidth; tr.style.transition = '';
+    zsDescLater();
+  }
+  function zsFocus(nf) {
+    var cards = $('zs').querySelectorAll('.zs-p'); if (!cards.length) return;
+    if (cards[zsF]) { cards[zsF].classList.remove('f'); var od = cards[zsF].querySelector('.zs-desc'); if (od) od.parentNode.removeChild(od); }
+    zsF = nf; cards[zsF].classList.add('f');
+    for (var k = Math.max(0, zsF - 2); k < Math.min(cards.length, zsF + 6); k++) {         // pictures load just ahead of the focus
+      var im = cards[k].querySelector('img[data-src]'); if (im) { im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); }
+    }
+    $('zs').querySelector('.zs-track').style.transform = 'translateX(' + (zsF * ZS_STEP) + 'px)';
+    zsDescLater();
+  }
+  // a short summary, only after resting on a card for a moment, only on that card
+  function zsDescLater() {
     clearTimeout(zsDescT);
     var fp = zsProgs[zsF]; if (fp) wantInfo(fp);
     zsDescT = setTimeout(function () {
       var p = zsProgs[zsF], box = $('zs').querySelector('.zs-p.f .zs-img');
-      if (!p || !p.d || !box || !zsOpen()) return;
+      if (!p || !p.d || !box || !zsOpen() || box.querySelector('.zs-desc')) return;
       var d = document.createElement('div'); d.className = 'zs-desc'; d.textContent = p.d;
       box.appendChild(d); requestAnimationFrame(function () { d.classList.add('show'); });
       zsArm();                                                     // give time to read it
     }, 1500);
   }
+  // the channel being looked at is fetched ahead, so OK switches at once; its neighbours' pictures too
+  var zsWarmT = null;
+  function zsPrefetch() {
+    clearTimeout(zsWarmT);
+    zsWarmT = setTimeout(function () {
+      if (!zsCh || !zsOpen()) return;
+      if (zsCh !== current) warm(zsCh, true);
+      var i = zsList.indexOf(zsCh), n = zsList.length;
+      [zsList[(i + 1) % n], zsList[(i - 1 + n) % n]].forEach(function (c) {
+        var l = (epg[epgOf[c.key]] || []).filter(function (p) { return p.e > Date.now(); }).slice(0, 3);
+        l.forEach(function (p) { if (p.i) { var im = new Image(); im.src = p.i; } });
+        if (c.logo) { var lg = new Image(); lg.src = c.logo; }
+      });
+    }, 200);
+  }
   function zsKey(k) {
     zsArm();
     if (k === K.UP) { zsShow(1); return true; }
     if (k === K.DOWN) { zsShow(-1); return true; }
-    if (k === K.LEFT) { if (zsF < zsProgs.length - 1) { zsF++; zsPaint(); } return true; }     // the row runs right to left: left = later
-    if (k === K.RIGHT) { if (zsF > 0) { zsF--; zsPaint(); } return true; }
+    if (k === K.LEFT) { if (zsF < zsProgs.length - 1) zsFocus(zsF + 1); return true; }     // the row runs right to left: left = later
+    if (k === K.RIGHT) { if (zsF > 0) zsFocus(zsF - 1); return true; }
     if (k === K.CH_UP || k === K.CH_DOWN) { zsHide(); zap(k === K.CH_UP ? 1 : -1); return true; }
     return false;
   }

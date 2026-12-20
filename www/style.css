@@ -11,7 +11,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :root{
   --ink:#0d0609; --panel:#1c0d14; --line:rgba(255,255,255,.08);
   --text:#f3f1ec; --dim:#9aa0ad; --accent:#c2335f; --accent2:#e8b07a; --cool:#5a1838;
-  --card-w:256px; --card-h:150px; --gap:22px; --row-h:226px;
+  --card-w:256px; --card-h:170px; --gap:22px; --row-h:246px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:Heebo,"Noto Sans Hebrew","SamsungOne",Arial,sans-serif;color:var(--text);cursor:none}
@@ -675,3 +675,19 @@ html.touch #vod-ask button.f{transform:none}
   background:linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,.75) 70%,transparent);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
   opacity:0;transform:translateY(12px);transition:opacity .35s,transform .35s}
 #zs .zs-desc.show{opacity:1;transform:none}
+/* cards as a column: logo takes what is left after the programme name and the channel name, so they never overlap */
+.card{display:flex;flex-direction:column}
+.card .logo{position:static;flex:1 1 auto;min-height:0;margin:24px 24px 4px}
+.card .c-prog{position:relative;bottom:auto;order:2;flex:none;padding:0 12px 6px;background:none}
+.card .name{position:static;order:3;flex:none}
+html.touch .card .logo{margin:14px 10px 2px}
+.card .logo .mono{font-size:40px;line-height:1}
+.card .logo .mono.sm{font-size:28px}
+#zs .zs-progs{position:relative}
+#zs .zs-track{display:flex;flex-direction:row;gap:22px;align-items:flex-end;transition:transform .22s cubic-bezier(.2,.8,.2,1);will-change:transform}
+#zs .zs-p{transition:opacity .18s}
+#zs .zs-p .zs-img{transition:transform .18s,box-shadow .18s}
+#zs .zs-chs.go-up .zs-c,#zs .zs-chs.go-down .zs-c{animation:zsUp .18s cubic-bezier(.2,.8,.2,1)}
+#zs .zs-chs.go-down .zs-c{animation-name:zsDown}
+@keyframes zsUp{from{transform:translateY(40px);opacity:.3}}
+@keyframes zsDown{from{transform:translateY(-40px);opacity:.3}}
