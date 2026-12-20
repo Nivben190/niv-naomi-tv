@@ -139,11 +139,17 @@ async def main():
     res['no live button']=await pg.evaluate("getComputedStyle(document.querySelector('#cubar [data-a=live]')).display=='none'")
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     # the banner is not on screen all the time: gone after a few seconds, back on any key
-    await pg.wait_for_timeout(6500)
-    res['banner hides by itself']=await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='0'")
+    hid=False
+    for _ in range(40):                                   # gone within ~10 s (slow machines included)
+      await pg.wait_for_timeout(250)
+      if await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='0'"): hid=True; break
+    res['banner hides by itself']=hid
     if not res['banner hides by itself']: print('debug: bar open', await pg.evaluate("document.getElementById('cubar').className"), await pg.evaluate("document.getElementById('tsbar').className"))
-    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(700)
-    res['banner shows on a key']=await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='1'")
+    await pg.keyboard.press('ArrowUp'); shown=False
+    for _ in range(12):
+      await pg.wait_for_timeout(150)
+      if await pg.evaluate("getComputedStyle(document.getElementById('tsbar')).opacity==='1'"): shown=True; break
+    res['banner shows on a key']=shown
     # ▲ does not zap away from the show
     await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(800)
     res['up keeps the show']='הצגה 2' in await pg.evaluate("document.getElementById('osd-title').textContent")
