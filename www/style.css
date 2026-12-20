@@ -739,3 +739,5 @@ html.touch .card .c-prog i,html.touch .card .c-prog::after{bottom:-7px;height:3p
 #osd .osd-keys span{background:rgba(0,0,0,.45);padding:4px 10px;border-radius:8px}
 /* the highlighted channel in the strip: a dark tile with a bright frame, so red / pink logos stay visible */
 #zs .zs-c.cur{background:rgba(255,255,255,.12);box-shadow:0 0 0 3px #e8b07a,0 10px 30px rgba(0,0,0,.5)}
+#zs .zs-desc.full{top:0;padding:12px 14px;display:flex;align-items:center;background:rgba(10,3,6,.86)}
+#zs .zs-desc.full .zs-dt{max-height:146px}

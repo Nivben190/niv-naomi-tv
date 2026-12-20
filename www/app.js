@@ -1277,8 +1277,12 @@
       if (!p || !p.d || !box || !zsOpen() || box.querySelector('.zs-desc')) return;
       var d = document.createElement('div'); d.className = 'zs-desc'; var dt = document.createElement('div'); dt.className = 'zs-dt'; d.appendChild(dt);
       box.appendChild(d);
-      // up to 4 whole lines, cut at a word with "…" (measured, so it works the same on every TV browser)
-      var words = p.d.split(/\s+/), max = Math.round(parseFloat(getComputedStyle(dt).lineHeight) * 4 + 2) || 100;
+      // whole lines, cut at a word with "…" (measured, so it works the same on every TV browser)
+      // short: a band at the bottom of the picture; long: it covers the whole card (dark), up to 6 lines
+      var lh = parseFloat(getComputedStyle(dt).lineHeight) || 24, words = p.d.split(/\s+/);
+      dt.textContent = p.d;
+      if (dt.scrollHeight > lh * 4 + 2) d.className = 'zs-desc full';
+      var max = Math.round(lh * (d.className.indexOf('full') >= 0 ? 6 : 4) + 2);
       dt.textContent = p.d;
       if (dt.scrollHeight > max) {
         var lo = 0, hi = words.length;
