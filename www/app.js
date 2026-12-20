@@ -1248,8 +1248,8 @@
       if (!p || !p.d || !box || !zsOpen() || box.querySelector('.zs-desc')) return;
       var d = document.createElement('div'); d.className = 'zs-desc'; var dt = document.createElement('div'); dt.className = 'zs-dt'; d.appendChild(dt);
       box.appendChild(d);
-      // up to 3 whole lines, cut at a word with "…" (measured, so it works the same on every TV browser)
-      var words = p.d.split(/\s+/), max = Math.round(parseFloat(getComputedStyle(dt).lineHeight) * 3 + 2) || 76;
+      // up to 4 whole lines, cut at a word with "…" (measured, so it works the same on every TV browser)
+      var words = p.d.split(/\s+/), max = Math.round(parseFloat(getComputedStyle(dt).lineHeight) * 4 + 2) || 100;
       dt.textContent = p.d;
       if (dt.scrollHeight > max) {
         var lo = 0, hi = words.length;
