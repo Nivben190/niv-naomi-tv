@@ -193,17 +193,8 @@
     });
   }
 
-  // official, free international news streams published by the broadcasters themselves
-  var WORLD_NEWS = [
-    ['wn.aje', 'Al Jazeera English', 'https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8', 'https://i.imgur.com/7bRVpnu.png'],
-    ['wn.f24en', 'France 24 English', 'https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8', ''],
-    ['wn.dw', 'DW English', 'https://amg01644-amg01644c1-amgplt0343.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg01644-amg01644c1-amgplt0343/playlist.m3u8', 'https://i.imgur.com/8MRNFb9.png'],
-    ['wn.nhk', 'NHK World-Japan', 'https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8', ''],
-    ['wn.reuters', 'Reuters TV', 'https://amg00453-reuters-amg00453c1-rakuten-uk-2110.playouts.now.amagi.tv/playlist/amg00453-reuters-reuters-rakutenuk/playlist.m3u8', 'https://i.imgur.com/6eQ2nCJ.png'],
-    ['wn.nbc', 'NBC News NOW', 'https://d1si3n1st4nkgb.cloudfront.net/10502/88896001/hls/master.m3u8?ads.xumo_channelId=88896001', 'https://i.imgur.com/JZt2qh5.png'],
-    ['wn.abc', 'ABC News Live', 'https://abcnews-livestreams.akamaized.net/out/v1/42a9b78d0a1f4b6599bbdfb1ae512bc4/abcn-live-01-cmaf-manifest/abcn-live-01-index.m3u8', ''],
-    ['wn.livenow', 'LiveNOW from FOX', 'https://aka-live1050.delivery.roku.com/eaf7d889-16e0-4c14-a299-a2932df9f467/t2-origin/out/v1/live.m3u8', 'https://i.imgur.com/1JnyzHv.png']
-  ];
+  // foreign news channels: removed at Hila's request (Dec 2026). The row and numbers 301+ come back if entries are added here.
+  var WORLD_NEWS = [];
   function keepIL(c) {
     var n = (c.orig || '') + ' ' + c.name;
     if (/i24/i.test(n) && !/עברית|hebrew/i.test(n)) return false;      // i24 only in Hebrew
@@ -278,6 +269,7 @@
     [/news|חדשות|i24/i, 'news']
   ];
   function groupOf(ch) {
+    if (/^ערוץ 16\b/.test(ch.name)) return 'news';                       // the new channel 16: news & current affairs
     if (ch.group) return ch.group;
     if (GROUP_FIX[ch.key]) return GROUP_FIX[ch.key];
     if (ch.cats.indexOf('sports') >= 0 || SPORT_NAME.test(ch.orig || ch.name)) return 'sports';
@@ -462,7 +454,15 @@
     if (f.length) rows.push({ title: '★ המועדפים שלי', items: f });
     if (r.length) rows.push({ title: recentTitle(), items: r.slice(0, 12) });
     var groups = {}, GH = isRadio() ? RGROUP_HE : GROUP_HE;
-    all.forEach(function (ch) { var g = groupOf(ch); (groups[g] = groups[g] || []).push(ch); });
+    // TV: the few news channels sit at the end of the main row, not in a row of their own (Hila's choice)
+    var main = [], news = [];
+    all.forEach(function (ch) {
+      var g = groupOf(ch);
+      if (!isRadio() && g === 'main') { main.push(ch); return; }
+      if (!isRadio() && g === 'news') { news.push(ch); return; }
+      (groups[g] = groups[g] || []).push(ch);
+    });
+    if (main.length || news.length) groups.main = main.concat(news);
     groupList().forEach(function (g) {
       if (!groups[g] || groups[g].length === all.length) return;
       rows.push({ title: GH[g], items: groups[g] });
@@ -1419,6 +1419,7 @@
 
   // ---------- back (also called by the Android wrapper) ----------
   window.tvBack = function () {
+    if (vodAsk) { askClose(); return true; }
     if (mode === 'player') { if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } if (current && current.vod) { exitVodPlayer(); return true; } exitPlayer(); return true; }
     if (mode === 'country') { closeCountries(); return true; }
     if (mode === 'guide') { closeGuide(); return true; }
@@ -1434,6 +1435,7 @@
   // ---------- keys ----------
   var okDownAt = 0, okLongT = null, okConsumed = false;
   function onOK() {
+    if (vodAsk) { askChoose(); return; }
     if (mode === 'country') { chooseCountry(countries[countryFocus]); return; }
     if (mode === 'guide') { guideOK(); return; }
     if (mode === 'vod') { vodOK(); return; }
@@ -1490,6 +1492,7 @@
     if ((k === K.BLUE || k === 76 /* L */) && mode === 'player') { if (ts) goLive(); return; }
     if ((k === K.REW || k === K.FF) && mode === 'player') { tsJump(k === K.REW ? -30 : 30); return; }
 
+    if (vodAsk) { e.preventDefault(); if ([K.LEFT, K.RIGHT, K.UP, K.DOWN].indexOf(k) >= 0) { vodAsk.f = 1 - vodAsk.f; askPaint(); } return; }
     if (mode === 'vod') { e.preventDefault(); if ([K.LEFT, K.RIGHT, K.UP, K.DOWN, K.CH_UP, K.CH_DOWN].indexOf(k) >= 0) vodKey(k); return; }
     if (mode === 'guide') {
       e.preventDefault();
@@ -2274,13 +2277,8 @@
       var m = (html.match(/[^"' ]*Manifest\.ism\/playlist\.m3u8[^"' <]*/) || [])[0];
       if (!m) { toast('לא נמצא וידאו לפרק הזה'); return; }
       var ch = { key: 'vod:' + ep.href, name: ep.t, logo: vodProg ? vodProg.img : '', cats: [], sources: [kanUrl(m.replace(/&amp;/g, '&'))], quality: '', flags: [], num: '', vod: true, prog: vodProg ? vodProg.t : '' };
-      $('vod').classList.add('hidden');
-      vodFrom = { level: vodLevel };
-      play(ch, [ch], false);
-      resumeVod(ch);
-      mode = 'player'; document.body.classList.add('player');
-      if (isTouch) enterFullscreen();
-      showOSD();
+      var saved = vodPos()[ch.key];
+      if (saved) askResume(ch, saved); else startEpisode(ch, 0);
     }).catch(function () { vodBusy = false; toast('לא הצלחתי לטעון את הפרק'); });
   }
   // ---- where you stopped in each Kan programme: leave by mistake, come back, carry on from the same moment ----
@@ -2289,16 +2287,15 @@
     if (!current || !current.vod || !video.duration) return;
     var t = video.currentTime, d = video.duration, m = vodPos();
     if (t < 20 || t > d - 60) delete m[current.key];                // barely started or practically over: start fresh next time
-    else m[current.key] = { t: Math.floor(t), at: Date.now() };
+    else m[current.key] = { t: Math.floor(t), d: Math.floor(d), at: Date.now() };
     var ks = Object.keys(m); if (ks.length > 150) { ks.sort(function (a, b) { return m[a].at - m[b].at; }); ks.slice(0, ks.length - 150).forEach(function (k) { delete m[k]; }); }
     save('tv.vodpos', m);
   }
-  function resumeVod(ch) {
-    var p = vodPos()[ch.key]; if (!p) return;
+  function seekWhenReady(ch, t) {
     var go = function () {
       video.removeEventListener('loadedmetadata', go);
       if (current !== ch) return;
-      if (video.duration && p.t < video.duration - 60) { video.currentTime = p.t; toast('ממשיכים מ-' + fmtClock(p.t) + ' · להתחלה: OK ← ⏮ מההתחלה'); }
+      if (!video.duration || t < video.duration - 30) { video.currentTime = t; showTs(); }
     };
     if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go);
   }
@@ -2306,6 +2303,40 @@
   video.addEventListener('pause', saveVodPos);
   document.addEventListener('visibilitychange', function () { if (document.hidden) saveVodPos(); });
   window.addEventListener('pagehide', saveVodPos);
+  function startEpisode(ch, at) {
+    $('vod').classList.add('hidden');
+    vodFrom = { level: vodLevel };
+    play(ch, [ch], false);
+    if (at) seekWhenReady(ch, at);
+    mode = 'player'; document.body.classList.add('player');
+    if (isTouch) enterFullscreen();
+    showOSD();
+  }
+  // a programme you already started: ask, clearly, whether to carry on or start over
+  var vodAsk = null;
+  function askResume(ch, p) {
+    vodAsk = { ch: ch, p: p, f: 0 };
+    var d = p.d || 0, pct = d ? Math.min(100, Math.round(p.t / d * 100)) : 0;
+    var el = $('vod-ask');
+    el.innerHTML = '<div class="va-box"><div class="va-k">כבר התחלת לצפות</div><div class="va-t">' + esc(ch.name) + '</div>' +
+      (d ? '<div class="va-bar"><i style="width:' + pct + '%"></i></div><div class="va-s">עצרת ב-' + fmtClock(p.t) + ' מתוך ' + fmtClock(d) + '</div>'
+         : '<div class="va-s">עצרת ב-' + fmtClock(p.t) + '</div>') +
+      '<div class="va-btns"><button data-v="0">▶ להמשיך מ-' + fmtClock(p.t) + '</button><button data-v="1">⏮ מההתחלה</button></div>' +
+      '<div class="va-h">' + (isTouch ? 'בחרי אפשרות' : '◀ ▶ לבחירה · OK לאישור · חזרה לביטול') + '</div></div>';
+    el.classList.remove('hidden'); askPaint();
+  }
+  function askPaint() { var bs = $('vod-ask').querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('f', i === vodAsk.f); }
+  function askClose() { vodAsk = null; $('vod-ask').classList.add('hidden'); $('vod-ask').innerHTML = ''; }
+  function askChoose(v) {
+    if (!vodAsk) return;
+    var a = vodAsk, fromStart = (v === undefined ? a.f : v) === 1; askClose();
+    if (fromStart) { var m = vodPos(); delete m[a.ch.key]; save('tv.vodpos', m); }
+    startEpisode(a.ch, fromStart ? 0 : a.p.t);
+  }
+  $('vod-ask').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button');
+    if (b) askChoose(+b.getAttribute('data-v')); else if (e.target.id === 'vod-ask') askClose();
+  });
   function exitVodPlayer() {
     saveVodPos();
     cuHide(); plHide();
@@ -2391,48 +2422,53 @@
   // from the old one to the new one, then everything folds into the small version label in the corner.
   // It never takes keys or clicks, and only moves transform/opacity so it stays smooth on TVs.
   function updateFx(oldV, newV) {
+    // wait until the screen has settled after the reload (channels drawn), so the show runs smooth and is seen in full
+    setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { runFx(oldV, newV); }); }); }, 1200);
+  }
+  function runFx(oldV, newV) {
     try {
-      if (!newV) { toast('האפליקציה עודכנה'); return; }
+      if (!newV) { toast('הותקנה גרסה חדשה'); return; }
       var old = document.getElementById('upfx'); if (old) old.parentNode.removeChild(old);
-      var lite = document.body.classList.contains('lite') || document.documentElement.classList.contains('tizen');
+      var lite = document.body.classList.contains('lite') || document.documentElement.classList.contains('tizen') || isTizen || isWebOS;
       var fx = document.createElement('div'); fx.id = 'upfx';
       var h = '<div class="ux-veil"></div><div class="ux-flash"></div>';
-      for (var r = 0; r < 3; r++) h += '<div class="ux-ring" style="animation-delay:' + (r * 0.16) + 's"></div>';
-      var n = lite ? 14 : 30;
+      for (var r = 0; r < (lite ? 2 : 3); r++) h += '<div class="ux-ring" style="animation-delay:' + (r * 0.18) + 's"></div>';
+      var n = lite ? 16 : 30, ends = [];
       for (var i = 0; i < n; i++) {
-        var ang = (i / n) * Math.PI * 2 + Math.random() * 0.3, dist = 22 + Math.random() * 26;
-        h += '<i class="ux-spark" style="--dx:' + (Math.cos(ang) * dist).toFixed(1) + 'vmin;--dy:' + (Math.sin(ang) * dist).toFixed(1) +
-          'vmin;animation-delay:' + (0.12 + Math.random() * 0.15).toFixed(2) + 's;' + (i % 3 ? '' : 'background:#e8b07a;') + '"></i>';
+        var ang = (i / n) * Math.PI * 2 + Math.random() * 0.3, dist = 24 + Math.random() * 24;
+        ends.push('translate(' + (Math.cos(ang) * dist).toFixed(1) + 'vmin,' + (Math.sin(ang) * dist).toFixed(1) + 'vmin) scale(0)');
+        h += '<i class="ux-spark"' + (i % 3 ? '' : ' style="background:#e8b07a"') + '></i>';
       }
-      // version digits: the ones that changed roll from old to new, one after another
       var a2 = ('v' + newV).split(''), a1 = ('v' + (oldV || newV)).split(''), k = 0, slots = '';
       while (a1.length < a2.length) a1.unshift(' ');
       for (var j = 0; j < a2.length; j++) {
         var o = a1[j + a1.length - a2.length], nw = a2[j];
-        if (o !== nw) slots += '<span class="ux-slot"><b style="animation-delay:' + (0.9 + k++ * 0.12).toFixed(2) + 's"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
+        if (o !== nw) slots += '<span class="ux-slot"><b style="animation-delay:' + (1.2 + k++ * 0.14).toFixed(2) + 's"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
         else slots += '<span class="ux-slot same"><span>' + nw + '</span></span>';
       }
-      var title = 'גרסה חדשה', letters = '';
-      for (var t = 0; t < title.length; t++) letters += '<span style="animation-delay:' + (0.45 + t * 0.04).toFixed(2) + 's">' + (title[t] === ' ' ? '&nbsp;' : title[t]) + '</span>';
       h += '<div class="ux-core"><div class="ux-badge"><span class="ux-live">LIVE</span></div>' +
-        '<div class="ux-title">' + letters + '</div><div class="ux-ver" dir="ltr">' + slots + '</div></div>';
+        '<div class="ux-title">הותקנה גרסה חדשה ✨</div><div class="ux-ver" dir="ltr">' + slots + '</div></div>';
       fx.innerHTML = h;
       document.body.appendChild(fx);
-      // fold into the corner label
-      setTimeout(function () {
+      // sparks fly by transition (works on every TV browser)
+      var sp = fx.querySelectorAll('.ux-spark');
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        for (var q = 0; q < sp.length; q++) { sp[q].style.transform = ends[q]; sp[q].style.opacity = '0'; }
+      }); });
+      setTimeout(function () {                   // fold into the corner label
         var core = fx.querySelector('.ux-core'), tgt = document.getElementById('ver');
         var rc = core.getBoundingClientRect(), rt = tgt && tgt.getBoundingClientRect();
-        if (rt && rt.width) {
+        if (rt && rt.width && rt.top >= 0) {
           var dx = (rt.left + rt.width / 2) - (rc.left + rc.width / 2), dy = (rt.top + rt.height / 2) - (rc.top + rc.height / 2);
           core.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.08)';
-        } else core.style.transform = 'scale(.6)';
+        } else core.style.transform = 'scale(.5)';
         fx.classList.add('out');
-      }, 2500);
+      }, 3300);
       setTimeout(function () {
         var tgt = document.getElementById('ver'); if (tgt) { tgt.classList.add('ux-glow'); setTimeout(function () { tgt.classList.remove('ux-glow'); }, 1600); }
-      }, 3050);
-      setTimeout(function () { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 3300);
-    } catch (e) { toast('האפליקציה עודכנה לגרסה ' + newV); }
+      }, 3800);
+      setTimeout(function () { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 4100);
+    } catch (e) { toast('הותקנה גרסה חדשה ' + newV); }
   }
   window.tvUpdateFx = updateFx;
   function verText() { var v = window.APP_VER; return v && v.indexOf('__') < 0 ? v : ''; }
@@ -2442,7 +2478,7 @@
   window.tvApplyUpdate = function () { if (mode === 'browse') applyUpdate(); };
   window.tvResume = function () { resumedAt = Date.now(); cameBack = true; if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
   setTimeout(checkUpdate, 300);          // right away: an update found in the first seconds is switched to at once (see resumedAt)
-  setInterval(function () { lastCheck = 0; checkUpdate(); }, 3 * 60 * 1000);   // tiny file, so check often
+  setInterval(function () { if (!document.hidden) { lastCheck = 0; checkUpdate(); } }, 5000);   // tiny file (≈60 bytes): a few ms of network every 5 s, nothing on screen
   setInterval(function () { if (updateReady && mode === 'browse' && Date.now() - lastInput > 10000) applyUpdate(); }, 2000);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;

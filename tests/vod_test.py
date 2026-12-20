@@ -108,9 +108,27 @@ async def main():
     l=await bar_press('fwd'); t5=await cur(); res['button "'+l+'" goes forward']=('קדימה' in l) and 25<t5-t4<40
     # left by mistake and back in: carries on from the same moment, not from the start
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+    res['asks: carry on or from the start']=await pg.evaluate("!document.getElementById('vod-ask').classList.contains('hidden') && !document.body.classList.contains('player')")
+    res['ask text']=await pg.evaluate("document.getElementById('vod-ask').innerText.replace(/\\n/g,' | ')")
+    await pg.screenshot(path='vod_ask.png')
+    res['carry on is the default']='להמשיך' in await pg.evaluate("document.querySelector('#vod-ask button.f').textContent")
+    await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(150)
+    res['arrow moves to from-start']='מההתחלה' in await pg.evaluate("document.querySelector('#vod-ask button.f').textContent")
+    await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(150)
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3500)
-    t6=await cur(); res['back in: resumes where it stopped (%.0f→%.0f)'%(t5,t6)]=abs(t6-t5)<8 and t6>20
-    res['says so']='ממשיכים מ-' in await pg.evaluate("document.getElementById('toast').textContent")
+    t6=await cur(); res['carry on: resumes where it stopped (%.0f→%.0f)'%(t5,t6)]=abs(t6-t5)<8 and t6>20
+    # and the other choice
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600)
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+    await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(150); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3500)
+    res['from the start: starts at 0']=(await cur())<8 and await pg.evaluate("document.body.classList.contains('player')")
+    l=await bar_press('fwd'); l=await bar_press('fwd')
+    # back on the ask closes it and stays in the list
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    res['back cancels the question']=await pg.evaluate("document.getElementById('vod-ask').classList.contains('hidden') && !document.getElementById('vod-eps').classList.contains('hidden') && !document.body.classList.contains('player')")
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3000)
     # OK menu: "from the start"
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
     for _ in range(4):

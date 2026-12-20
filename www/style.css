@@ -567,7 +567,7 @@ html.touch .ve-it{font-size:15px;padding:10px;white-space:normal}
 
 /* ---------- new-version moment ---------- */
 #upfx{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999;pointer-events:none;overflow:hidden;font-family:Heebo,Arial,sans-serif}
-#upfx .ux-veil{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(circle at 50% 50%,rgba(40,6,20,.55),rgba(5,0,3,.82));opacity:0;animation:uxVeil 2.6s ease forwards}
+#upfx .ux-veil{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(circle at 50% 50%,rgba(38,6,19,.93),rgba(5,0,3,.97));opacity:0;animation:uxVeil 3.4s ease forwards}
 #upfx.out .ux-veil{opacity:0;transition:opacity .55s ease;animation:none}
 @keyframes uxVeil{0%{opacity:0}12%{opacity:1}100%{opacity:1}}
 #upfx .ux-flash{position:absolute;left:50%;top:50%;width:40vmin;height:40vmin;margin:-20vmin 0 0 -20vmin;border-radius:50%;
@@ -576,21 +576,19 @@ html.touch .ve-it{font-size:15px;padding:10px;white-space:normal}
 #upfx .ux-ring{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border-radius:50%;border:.5vmin solid #e8b07a;
   box-shadow:0 0 4vmin rgba(194,51,95,.9),inset 0 0 3vmin rgba(194,51,95,.6);transform:scale(.2);opacity:0;animation:uxRing 1.3s cubic-bezier(.15,.7,.25,1) forwards}
 @keyframes uxRing{0%{transform:scale(.2);opacity:1}100%{transform:scale(3.6);opacity:0}}
-#upfx .ux-spark{position:absolute;left:50%;top:50%;width:1.1vmin;height:1.1vmin;margin:-.55vmin;border-radius:50%;background:#ff7aa3;box-shadow:0 0 2vmin #c2335f;
-  opacity:0;animation:uxSpark 1.2s cubic-bezier(.1,.75,.3,1) forwards}
-@keyframes uxSpark{0%{transform:translate(0,0) scale(1.6);opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+#upfx .ux-spark{position:absolute;left:50%;top:50%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#ff7aa3;box-shadow:0 0 2vmin #c2335f;
+  transform:translate(0,0) scale(1.6);opacity:1;transition:transform 1.3s cubic-bezier(.1,.75,.3,1) .15s,opacity .5s ease 1s}
 #upfx .ux-core{position:absolute;left:50%;top:50%;width:60vmin;margin-left:-30vmin;margin-top:-22vmin;text-align:center;transform-origin:50% 50%;
   transition:transform .55s cubic-bezier(.6,0,.3,1),opacity .55s ease}
-#upfx.out .ux-core{opacity:0;transition:transform .55s cubic-bezier(.6,0,.3,1),opacity .2s ease .35s}
+#upfx.out .ux-core{opacity:0;transition:transform .55s cubic-bezier(.6,0,.3,1),opacity .3s ease .15s}
 #upfx .ux-badge{display:inline-block;padding:1.6vmin 4.2vmin;border-radius:3vmin;background:linear-gradient(135deg,#8e1d44,#c2335f 55%,#e8b07a);
   box-shadow:0 0 0 .4vmin rgba(255,255,255,.12),0 2vmin 8vmin rgba(194,51,95,.7);transform:scale(0) rotate(-14deg);animation:uxBadge .8s cubic-bezier(.3,1.6,.5,1) .15s forwards}
 @keyframes uxBadge{to{transform:scale(1) rotate(0)}}
 #upfx .ux-live{display:block;font-weight:800;font-size:9vmin;letter-spacing:1vmin;color:#fff;line-height:1;text-shadow:0 .4vmin 2vmin rgba(0,0,0,.35)}
-#upfx .ux-title{margin-top:3.4vmin;font-size:5vmin;font-weight:700;color:#f3f1ec;direction:rtl;white-space:nowrap}
-#upfx .ux-title span{display:inline-block;opacity:0;transform:translateY(3vmin) scale(.6);animation:uxLetter .5s cubic-bezier(.3,1.5,.5,1) forwards}
-@keyframes uxLetter{to{opacity:1;transform:none}}
+#upfx .ux-title{margin-top:3.4vmin;font-size:5vmin;font-weight:700;color:#f3f1ec;direction:rtl;white-space:nowrap;opacity:0;transform:translateY(3vmin);animation:uxUp .55s cubic-bezier(.3,1.4,.5,1) .5s forwards}
+@keyframes uxUp{to{opacity:1;transform:none}}
 #upfx .ux-ver{position:relative;display:inline-block;margin-top:1.6vmin;font-size:6vmin;font-weight:800;color:#e8b07a;line-height:1;padding:0 1vmin;
-  opacity:0;animation:uxFade .4s ease .7s forwards,uxPulse .7s ease 1.5s}
+  opacity:0;animation:uxFade .4s ease .8s forwards,uxPulse .7s ease 1.9s}
 @keyframes uxFade{to{opacity:1}}
 @keyframes uxPulse{0%{opacity:1}40%{opacity:1;transform:scale(1.18);color:#fff}100%{opacity:1;transform:none}}
 #upfx .ux-slot{display:inline-block;height:1.1em;overflow:hidden;vertical-align:top}
@@ -601,3 +599,24 @@ html.touch .ve-it{font-size:15px;padding:10px;white-space:normal}
 #ver.ux-glow{animation:uxGlow 1.6s ease}
 @keyframes uxGlow{0%{color:#fff;opacity:1;text-shadow:0 0 18px #c2335f,0 0 36px #e8b07a;transform:scale(1.5)}100%{text-shadow:none;transform:none}}
 #ver{display:inline-block}
+
+/* carry on or start over */
+#vod-ask{position:absolute;top:0;left:0;right:0;bottom:0;z-index:30;background:rgba(8,2,5,.78);display:flex;align-items:center;justify-content:center;direction:rtl}
+#vod-ask.hidden{display:none}
+#vod-ask .va-box{width:760px;max-width:92%;background:linear-gradient(160deg,#2a0f1c,#170910);border:1px solid rgba(232,176,122,.25);border-radius:28px;padding:44px 52px 34px;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 60px rgba(194,51,95,.25);animation:vaIn .28s cubic-bezier(.3,1.4,.5,1)}
+@keyframes vaIn{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+#vod-ask .va-k{color:#e8b07a;font-size:22px;font-weight:500}
+#vod-ask .va-t{font-size:34px;font-weight:700;margin:8px 0 22px;line-height:1.25}
+#vod-ask .va-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;direction:ltr}
+#vod-ask .va-bar i{display:block;height:100%;background:linear-gradient(90deg,#c2335f,#e8b07a);border-radius:4px}
+#vod-ask .va-s{color:var(--dim);font-size:22px;margin-top:10px}
+#vod-ask .va-btns{display:flex;gap:22px;justify-content:center;margin-top:32px}
+#vod-ask button{min-width:260px;padding:18px 30px;border-radius:18px;font-size:28px;font-weight:700;background:rgba(255,255,255,.08);border:2px solid transparent;cursor:pointer;transition:transform .15s,background .15s}
+#vod-ask button.f{background:linear-gradient(135deg,#8e1d44,#c2335f);border-color:#e8b07a;transform:scale(1.06);box-shadow:0 10px 30px rgba(194,51,95,.45)}
+#vod-ask .va-h{color:var(--dim);font-size:18px;margin-top:24px;opacity:.8}
+html.touch #vod-ask .va-box{padding:26px 20px 20px;border-radius:20px}
+html.touch #vod-ask .va-t{font-size:22px}
+html.touch #vod-ask .va-k,html.touch #vod-ask .va-s{font-size:15px}
+html.touch #vod-ask .va-btns{flex-direction:column;gap:12px}
+html.touch #vod-ask button{min-width:0;width:100%;font-size:19px;padding:14px}
+html.touch #vod-ask button.f{transform:none}
