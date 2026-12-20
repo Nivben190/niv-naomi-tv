@@ -1849,6 +1849,8 @@
   }
   function togglePip() {
     dlog('tap-pip');
+    // a silent (muted) preview never gets a floating window on iPhone: turn the sound on first
+    if (video.muted) { try { setMuted(false); } catch (e) { video.muted = false; } }
     try {
       if (window.AndroidApp && AndroidApp.enterPip) { AndroidApp.enterPip(); return; }
       // iPhone app saved on the home screen: Safari gives it no floating window, so go straight (within the tap) to the phone's own player
