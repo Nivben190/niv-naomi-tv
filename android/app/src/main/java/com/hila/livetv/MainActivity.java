@@ -36,7 +36,8 @@ public class MainActivity extends Activity {
         }
     }
     private boolean isTv, playing, resumed, inPip;
-    private String playingName = "";
+    private String playingName = "", playingUrl = "";
+    private long pipLeftAt;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -85,8 +86,9 @@ public class MainActivity extends Activity {
     private class Bridge {
         /** Phones only: playback may go on outside the app (floating window / sound with the screen off). */
         @JavascriptInterface public boolean canBackground() { return !isTv; }
-        @JavascriptInterface public void setPlaying(final boolean on, final String name) {
-            runOnUiThread(() -> { playing = on; playingName = name == null ? "" : name; web.keepAlive = on && !isTv; updatePip(); syncService(); });
+        @JavascriptInterface public void setPlaying(final boolean on, final String name) { setPlaying(on, name, null); }
+        @JavascriptInterface public void setPlaying(final boolean on, final String name, final String url) {
+            runOnUiThread(() -> { playing = on; playingName = name == null ? "" : name; if (url != null && !url.isEmpty()) playingUrl = url; updatePip(); syncService(); });
         }
         @JavascriptInterface public void enterPip() { runOnUiThread(MainActivity.this::goPip); }
         @JavascriptInterface
@@ -114,8 +116,7 @@ public class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(pip, c);
         inPip = pip;
         js("window.tvPip && window.tvPip(" + pip + ")");
-        // the floating window was closed (not opened back to full screen): stop
-        if (!pip) web.postDelayed(() -> { if (!resumed) stopFromNotification(); }, 400);
+        if (!pip && !resumed) pipLeftAt = System.currentTimeMillis();   // closed, or opened back to full screen (onResume tells)
     }
 
     // ---------- sound in the background (screen off / other apps): a foreground service keeps it alive ----------
@@ -171,6 +172,25 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
 
+    // screen off / app in the background while playing: the stream moves to the native player in the service (sound),
+    // and back to the page when the app is on screen again
+    @Override protected void onStop() {
+        super.onStop();
+        if (isTv || !playing) return;
+        if (System.currentTimeMillis() - pipLeftAt < 1500) { stopFromNotification(); return; }   // the floating window was closed
+        if (playingUrl.isEmpty()) return;
+        js("window.tvBgHandoff && window.tvBgHandoff()");
+        Intent i = new Intent(this, PlaybackService.class).setAction(PlaybackService.NATIVE).putExtra("url", playingUrl).putExtra("name", playingName);
+        try { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); } catch (Exception ignored) {}
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        if (PlaybackService.nativeOn) {
+            try { startService(new Intent(this, PlaybackService.class).setAction(PlaybackService.HALT)); } catch (Exception ignored) {}
+            PlaybackService.nativeOn = false;
+            js("window.tvBgReturn && window.tvBgReturn()");
+        }
+    }
     @Override protected void onResume() { super.onResume(); resumed = true; hideSystemUi(); web.onResume(); js("window.tvResume && window.tvResume()"); }
     // on a phone that is playing, the page keeps running (floating window / sound); TVs pause as before
     @Override protected void onPause() { resumed = false; if (isTv || !playing) web.onPause(); super.onPause(); }

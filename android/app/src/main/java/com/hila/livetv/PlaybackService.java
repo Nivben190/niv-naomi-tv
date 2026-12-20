@@ -12,10 +12,16 @@ import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.exoplayer.ExoPlayer;
 
 /** Keeps a channel playing (as sound) while the phone's screen is off or the app is in the background. */
 public class PlaybackService extends Service {
-    static final String CH = "playback", STOP = "com.hila.livetv.STOP";
+    static final String CH = "playback", STOP = "com.hila.livetv.STOP", NATIVE = "com.hila.livetv.NATIVE", HALT = "com.hila.livetv.HALT";
+    static boolean nativeOn;
+    private ExoPlayer player;
     private PowerManager.WakeLock cpu;
     private WifiManager.WifiLock wifi;
 
@@ -23,10 +29,13 @@ public class PlaybackService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && STOP.equals(intent.getAction())) {
+        String act = intent != null ? intent.getAction() : null;
+        if (STOP.equals(act)) {
+            halt();
             if (MainActivity.instance != null) MainActivity.instance.stopFromNotification();
             stopSelf(); return START_NOT_STICKY;
         }
+        if (HALT.equals(act)) { halt(); return START_NOT_STICKY; }
         String name = intent != null && intent.getStringExtra("name") != null ? intent.getStringExtra("name") : "";
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
@@ -43,11 +52,30 @@ public class PlaybackService extends Service {
             if (cpu == null) { cpu = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hilatv:play"); cpu.acquire(6 * 3600 * 1000L); }
             if (wifi == null) { wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "hilatv:play"); wifi.acquire(); }
         } catch (Exception ignored) {}
+        if (NATIVE.equals(act) && intent.getStringExtra("url") != null) playNative(intent.getStringExtra("url"));
         return START_NOT_STICKY;
+    }
+
+    /** The page's player is asleep in the background: play the same stream here, sound only. */
+    private void playNative(String url) {
+        try {
+            halt();
+            player = new ExoPlayer.Builder(this).build();
+            player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
+            player.setWakeMode(C.WAKE_MODE_NETWORK);
+            player.setMediaItem(MediaItem.fromUri(url));
+            player.prepare(); player.play();
+            nativeOn = true;
+        } catch (Exception e) { nativeOn = false; }
+    }
+    private void halt() {
+        nativeOn = false;
+        if (player != null) { try { player.stop(); player.release(); } catch (Exception ignored) {} player = null; }
     }
 
     @Override
     public void onDestroy() {
+        halt();
         try { if (cpu != null && cpu.isHeld()) cpu.release(); } catch (Exception ignored) {}
         try { if (wifi != null && wifi.isHeld()) wifi.release(); } catch (Exception ignored) {}
         super.onDestroy();

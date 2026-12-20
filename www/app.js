@@ -900,6 +900,7 @@
     var ch = current; if (!ch) return;
     var orig = order[srcPos], fin = finalUrl(orig);
     var url = fin || orig; usedResolved = !!fin;
+    streamUrl = url;
     var ww = radioWarm[ch.key], w = ww && ww.a;
     if (ch.radio && w && !w.paused && w.readyState >= 2) {     // already playing silently: just turn it up
       delete radioWarm[ch.key];
@@ -1787,7 +1788,7 @@
 
   // ---------- leaving the app while watching ----------
   // TVs: pause. Phones: keep going — in a small floating window (picture-in-picture) or, with the screen off, as sound.
-  var inPip = false;
+  var inPip = false, streamUrl = '', handedOff = false;
   function canBg() {
     if (!current || !isTouch) return false;
     try { if (window.AndroidApp && AndroidApp.canBackground) return !!AndroidApp.canBackground(); } catch (e) {}
@@ -1796,6 +1797,7 @@
   function audible() { return !!current && !video.muted && (!video.paused || (isRadio() && $('stage').classList.contains('playing'))); }
   var bgOffT = null, bgLast = null;
   function bgReport() {
+    if (handedOff) return;                                     // the phone's own player has the sound right now
     var on = audible();
     clearTimeout(bgOffT);
     if (!on && bgLast) { bgOffT = setTimeout(function () { if (!audible()) { bgLast = false; bgSend(false); } }, 2500); }   // a channel switch is not a stop
@@ -1803,7 +1805,15 @@
     else if (on) bgSend(true);                                 // name may have changed
     bgMeta();
   }
-  function bgSend(on) { try { if (window.AndroidApp && AndroidApp.setPlaying) AndroidApp.setPlaying(on, current ? current.name : ''); } catch (e) {} }
+  function bgSend(on) { try { if (window.AndroidApp && AndroidApp.setPlaying) AndroidApp.setPlaying(on, current ? current.name : '', current && !current.vod ? streamUrl : (current ? streamUrl : '')); } catch (e) {} }
+  // Android: screen off / app in the background → the stream moves to the phone's own player; back on screen → here again
+  window.tvBgHandoff = function () { handedOff = true; try { video.pause(); if (activeAudio) activeAudio.pause(); } catch (e) {} };
+  window.tvBgReturn = function () {
+    handedOff = false;
+    if (!current) return;
+    if (current.vod) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+    else play(current, currentList || all, false);             // back at the live edge
+  };
   function bgMeta() {
     try {                                                     // lock screen / notification controls on phones that show them
       if ('mediaSession' in navigator && current) {
