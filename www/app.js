@@ -1794,8 +1794,17 @@
     return isIOS;
   }
   function audible() { return !!current && !video.muted && (!video.paused || (isRadio() && $('stage').classList.contains('playing'))); }
+  var bgOffT = null, bgLast = null;
   function bgReport() {
-    try { if (window.AndroidApp && AndroidApp.setPlaying) AndroidApp.setPlaying(audible(), current ? current.name : ''); } catch (e) {}
+    var on = audible();
+    clearTimeout(bgOffT);
+    if (!on && bgLast) { bgOffT = setTimeout(function () { if (!audible()) { bgLast = false; bgSend(false); } }, 2500); }   // a channel switch is not a stop
+    else if (on && !bgLast) { bgLast = true; bgSend(true); }
+    else if (on) bgSend(true);                                 // name may have changed
+    bgMeta();
+  }
+  function bgSend(on) { try { if (window.AndroidApp && AndroidApp.setPlaying) AndroidApp.setPlaying(on, current ? current.name : ''); } catch (e) {} }
+  function bgMeta() {
     try {                                                     // lock screen / notification controls on phones that show them
       if ('mediaSession' in navigator && current) {
         navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: 'Hila TV', artwork: current.logo ? [{ src: current.logo, sizes: '512x512' }] : [] });

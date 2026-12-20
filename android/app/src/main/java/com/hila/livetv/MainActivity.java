@@ -23,7 +23,18 @@ import android.webkit.WebViewClient;
 /** Thin WebView shell around the shared www/ UI (assets/www). */
 public class MainActivity extends Activity {
     static MainActivity instance;
-    private WebView web;
+    private BgWebView web;
+
+    /** With the screen off / app in the background the WebView normally tells the page it is hidden, and the
+     *  page's media gets suspended. While a phone is playing, it keeps telling the page it is still on screen. */
+    static class BgWebView extends WebView {
+        boolean keepAlive;
+        BgWebView(android.content.Context c) { super(c); }
+        @Override protected void onWindowVisibilityChanged(int visibility) {
+            if (keepAlive && visibility != View.VISIBLE) super.onWindowVisibilityChanged(View.VISIBLE);
+            else super.onWindowVisibilityChanged(visibility);
+        }
+    }
     private boolean isTv, playing, resumed, inPip;
     private String playingName = "";
 
@@ -38,7 +49,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        web = new WebView(this);
+        web = new BgWebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -75,7 +86,7 @@ public class MainActivity extends Activity {
         /** Phones only: playback may go on outside the app (floating window / sound with the screen off). */
         @JavascriptInterface public boolean canBackground() { return !isTv; }
         @JavascriptInterface public void setPlaying(final boolean on, final String name) {
-            runOnUiThread(() -> { playing = on; playingName = name == null ? "" : name; updatePip(); syncService(); });
+            runOnUiThread(() -> { playing = on; playingName = name == null ? "" : name; web.keepAlive = on && !isTv; updatePip(); syncService(); });
         }
         @JavascriptInterface public void enterPip() { runOnUiThread(MainActivity.this::goPip); }
         @JavascriptInterface
@@ -117,7 +128,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
     void stopFromNotification() {
-        runOnUiThread(() -> { js("window.tvStopBg && window.tvStopBg()"); playing = false; updatePip(); stopService(new Intent(this, PlaybackService.class)); });
+        runOnUiThread(() -> { js("window.tvStopBg && window.tvStopBg()"); playing = false; web.keepAlive = false; updatePip(); stopService(new Intent(this, PlaybackService.class)); });
     }
 
     @Override
