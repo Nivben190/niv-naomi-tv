@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#06070b">
+<title>Hila TV</title>
+<link rel="manifest" href="../manifest-safari.json">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<style>html,body{margin:0;height:100%;background:#06070b}</style>
+</head>
+<body>
+<script>
+/* Launcher: runs the newest copy of the app it has — the one packed with this install (bundle.html)
+   or a newer one the app downloaded earlier (kept in localStorage). */
+(function () {
+  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function local(path, cb) {
+    var x = new XMLHttpRequest();
+    x.open('GET', path + '?t=' + Date.now(), true);
+    x.onload = function () { cb(x.status === 200 || (x.status === 0 && x.responseText) ? x.responseText : null); };
+    x.onerror = function () { cb(null); };
+    x.send();
+  }
+  // Safari edition: an icon saved from here opens in Safari (where the floating player works), not as a separate app
+  function boot(html) {
+    html = html.replace('<meta name="apple-mobile-web-app-capable" content="yes">', '')
+               .replace('href="manifest.json"', 'href="manifest-safari.json"')
+               .replace('<head>', '<head><base href="../">');
+    document.open(); document.write(html); document.close();
+  }
+  local('../version.json', function (txt) {
+    var bundled = 0; try { bundled = JSON.parse(txt).v; } catch (e) {}
+    var saved = +ls('tv.code.v') || 0, html = ls('tv.code.html');
+    // start at once with what is here; the app itself checks online right after it opens and switches if newer
+    if (html && saved > bundled && html.indexOf('<!--live-tv-app-->') > 0) { boot(html); return; }
+    local('../bundle.html', function (b) { if (b) boot(b); });
+  });
+
+})();
+</script>
+</body>
+</html>
