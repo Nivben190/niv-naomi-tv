@@ -450,8 +450,31 @@
   function byKey(k) { for (var i = 0; i < all.length; i++) if (all[i].key === k) return all[i]; return null; }
   // ---------- even logos: trimmed copies hosted with the app (tools/make_logos.py), drawn at one visual size ----------
   var LOGO_BASE = 'https://hilajamal.github.io/live-tv/', logoMap = load('tv.logos', null) || {};
+  // 1st choice: high-resolution logos made for dark screens (tv-logo/tv-logos, trimmed, shipped with the app)
+  var HD_LOGOS = [[/^ערוץ 9$/, 'channel9-il'], [/^כאן 11$/, 'kan11-il'], [/^קשת 12$/, 'keshet12-il'], [/^רשת 13$/, 'reshet13-il'],
+    [/^עכשיו 14$/, 'channel14-il'], [/^i24/i, 'i24-news-il'], [/^ערוץ 24/, 'channel-24-il'], [/^מכאן/, 'makan-33-il'],
+    [/^ONE$/i, 'one-il'], [/^ONE 2$/i, 'one2-il'], [/^One Doco$/i, 'one-doco-il'], [/^ספורט 5$/, '5sport-il'], [/^ספורט 5\+$/, '5plus-il'],
+    [/^ספורט 5 Gold$/i, '5gold-il'], [/^ספורט 5 Live$/i, '5live-il'], [/^ספורט 5 Stars$/i, '5stars-il'], [/^ספורט 5 4K$/i, '5sport4k-il'],
+    [/^כאן חינוכית$/, 'kan-kids-il'], [/^Baby$/i, 'baby-channel-il'], [/^ערוץ הכוכבים$/, 'star-channel-il'], [/^ג'וניור$/, 'junior-channel-il'],
+    [/^ערוץ הכנסת$/, 'knesset-channel-il'], [/^Viva Telenovelas$/i, 'viva-il'], [/^Vamos$/i, 'vamos-channel-il']];
+  function hdLogo(c) { for (var i = 0; i < HD_LOGOS.length; i++) if (HD_LOGOS[i][0].test(c.name)) return LOGO_BASE + 'logos-hd/' + HD_LOGOS[i][1] + '.png'; return ''; }
+  var ftvLogo = {};                                            // 2nd: FreeTV's own clean white logo for that live channel
   function evenLogos() {
-    all.forEach(function (c) { var m = logoMap[c.orgLogo || c.logo]; if (m) { if (!c.orgLogo) c.orgLogo = c.logo; c.logo = LOGO_BASE + m; } });
+    all.forEach(function (c) {
+      if (!c.orgLogo) c.orgLogo = c.logo || '';
+      var hd = hdLogo(c), f = ftvLogo[epgOf[c.key]], m = logoMap[c.orgLogo];
+      c.logo = hd || f || (m ? LOGO_BASE + m : c.orgLogo);       // 3rd: our trimmed copy of the original
+    });
+  }
+  function setFreeTvLogos(lives) {
+    var changed = false;
+    (lives || []).forEach(function (l) {
+      if (!l.logo || !l.id) return;
+      var u = (l.logo.indexOf('//') === 0 ? 'https:' : '') + l.logo;
+      u = u.replace(/dsth=\d+/, 'dsth=512').replace(/dstw=\d+/, 'dstw=512');
+      if (ftvLogo[l.id] !== u) { ftvLogo[l.id] = u; changed = true; }
+    });
+    if (changed && all.length && mode === 'browse') { evenLogos(); rendered = {}; renderRows(); applyFocus(); }
   }
   function loadLogoMap() {
     var x = new XMLHttpRequest();
@@ -468,13 +491,46 @@
   }
   setTimeout(loadLogoMap, 4000);
   // every logo gets the same amount of picture: a wide one is drawn wide and low, a square one smaller and taller
+  // the drawn part of each logo (transparent margins measured once, kept per address), so every logo gets the same visual size
+  var ltrim = load('tv.ltrim', null) || {}, trimQ = [], trimBusy = false, trimSaveT = null;
+  function queueTrim(u) { if (ltrim[u] === undefined && trimQ.indexOf(u) < 0) { trimQ.push(u); if (!trimBusy) nextTrim(); } }
+  function nextTrim() {
+    var u = trimQ.shift(); if (!u) { trimBusy = false; return; }
+    trimBusy = true;
+    var im = new Image(); im.crossOrigin = 'anonymous';
+    var done = function (v) {
+      ltrim[u] = v; clearTimeout(trimSaveT); trimSaveT = setTimeout(function () { save('tv.ltrim', ltrim); }, 2000);
+      if (v) Array.prototype.forEach.call(document.querySelectorAll('img'), function (x) { if (x.src === u && x._share) logoFit(x, x._share); });
+      setTimeout(nextTrim, 30);
+    };
+    im.onload = function () {
+      try {
+        var W = Math.min(256, im.naturalWidth), H = Math.round(W * im.naturalHeight / im.naturalWidth);
+        var c = document.createElement('canvas'); c.width = W; c.height = H;
+        var g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
+        var d = g.getImageData(0, 0, W, H).data, x0 = W, y0 = H, x1 = -1, y1 = -1;
+        for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0 || (x0 === 0 && y0 === 0 && x1 === W - 1 && y1 === H - 1)) { done(0); return; }   // nothing to trim
+        done([x0 / W, y0 / H, (x1 - x0 + 1) / W, (y1 - y0 + 1) / H]);
+      } catch (e) { done(0); }                                // the site doesn't allow reading the picture
+    };
+    im.onerror = function () { done(0); };
+    im.src = u;
+  }
+  // every logo gets the same amount of picture: a wide one is drawn wide and low, a square one smaller and taller
   window.logoFit = function (im, share) {
     var box = im.parentNode; if (!box || !im.naturalWidth) return;
+    im._share = share || 0.56;
     var bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
-    var r = im.naturalWidth / im.naturalHeight, area = bw * bh * (share || 0.56);
-    var w = Math.sqrt(area * r), h = w / r;
+    var t = ltrim[im.src]; if (t === undefined) queueTrim(im.src);
+    if (!t) t = [0, 0, 1, 1];
+    var r = (im.naturalWidth * t[2]) / (im.naturalHeight * t[3]), area = bw * bh * im._share;
+    var w = Math.sqrt(area * r), h = w / r;                  // size of the drawn part
     if (w > bw) { w = bw; h = w / r; } if (h > bh) { h = bh; w = h * r; }
-    im.style.maxWidth = 'none'; im.style.maxHeight = 'none'; im.style.width = Math.round(w) + 'px'; im.style.height = Math.round(h) + 'px';
+    var fw = w / t[2], fh = h / t[3];                        // the whole picture, margins included
+    im.style.maxWidth = 'none'; im.style.maxHeight = 'none'; im.style.flex = 'none';
+    im.style.width = Math.round(fw) + 'px'; im.style.height = Math.round(fh) + 'px';
+    im.style.transform = 'translate(' + Math.round((0.5 - (t[0] + t[2] / 2)) * fw) + 'px,' + Math.round((0.5 - (t[1] + t[3] / 2)) * fh) + 'px)';
   };
   function buildRows() {
     evenLogos();
@@ -1937,6 +1993,7 @@
     var withLives = function (lives) {
       addFreeTvExtras(lives);
       epgMatch(lives);
+      setFreeTvLogos(lives);
       var ids = []; Object.keys(epgOf).forEach(function (k) { if (ids.indexOf(epgOf[k]) < 0) ids.push(epgOf[k]); });
       var since = isoMin(Date.now() - 12 * 3600e3), till = isoMin(Date.now() + 11 * 3600e3);
       for (var b = 0; b < ids.length; b += 12) (function (batch) {

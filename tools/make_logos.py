@@ -27,6 +27,13 @@ for u in urls:
             bg = Image.new('RGBA', im.size, im.getpixel((0, 0)))
             box = ImageChops.difference(im, bg).convert('L').point(lambda v: 255 if v > 28 else 0).getbbox()
         if box: im = im.crop(box)
+        # a dark one-colour logo (black lettering) would vanish on the dark screen: draw it white
+        px = [p for p in im.getdata() if p[3] > 128]
+        if px:
+            lum = sum(0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2] for p in px) / len(px)
+            sat = sum(max(p[:3]) - min(p[:3]) for p in px) / len(px)
+            if lum < 70 and sat < 30:
+                im = Image.merge('RGBA', (Image.new('L', im.size, 240),) * 3 + (im.getchannel('A'),))
         im.thumbnail((480, 240), Image.LANCZOS)
         p = 4; c = Image.new('RGBA', (im.width + 2 * p, im.height + 2 * p), (0, 0, 0, 0)); c.paste(im, (p, p))
         name = hashlib.sha1(u.encode()).hexdigest()[:12] + '.png'
