@@ -1830,15 +1830,26 @@
   try { video.setAttribute('autopictureinpicture', ''); video.autoPictureInPicture = true; video.setAttribute('x-webkit-airplay', 'allow'); } catch (e) {}
   function pipSupported() {
     if (window.AndroidApp && AndroidApp.enterPip) return true;
+    if (isIOS) return true;                                    // iPhone: Safari's floating player, or its own full-screen player (which has one)
     return !!(document.pictureInPictureEnabled || (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')));
+  }
+  // iPhone fallback: the phone's own video player — it has the floating-window button and keeps playing on the home screen
+  function iosNative() {
+    try { if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); toast('לחיצה על ⧉ בנגן – או יציאה למסך הבית – פותחת את הנגן הצף'); return; } } catch (e) {}
+    toast('הנגן הצף לא זמין במכשיר הזה');
   }
   function togglePip() {
     try {
       if (window.AndroidApp && AndroidApp.enterPip) { AndroidApp.enterPip(); return; }
       if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
-        video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture'); return;
+        var want = video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
+        try { video.webkitSetPresentationMode(want); } catch (e) { iosNative(); return; }
+        if (want === 'picture-in-picture') setTimeout(function () { if (video.webkitPresentationMode !== 'picture-in-picture') iosNative(); }, 800);
+        return;
       }
-      if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture();
+      if (document.pictureInPictureElement) { document.exitPictureInPicture(); return; }
+      if (video.requestPictureInPicture && document.pictureInPictureEnabled) { var r = video.requestPictureInPicture(); if (r && r.catch) r.catch(iosNative); return; }
+      iosNative();
     } catch (e) { toast('הנגן הצף לא זמין במכשיר הזה'); }
   }
   if (isTouch && pipSupported()) document.documentElement.classList.add('pip-ok');
