@@ -566,35 +566,13 @@ html.touch .ve-it{font-size:15px;padding:10px;white-space:normal}
 #cubar button small{direction:rtl;unicode-bidi:isolate}
 
 /* ---------- new-version moment ---------- */
-#upfx{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999;pointer-events:none;overflow:hidden;font-family:Heebo,Arial,sans-serif}
-#upfx .ux-veil{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(circle at 50% 50%,rgba(38,6,19,.93),rgba(5,0,3,.97));opacity:0;animation:uxVeil 3.4s ease forwards}
-#upfx.out .ux-veil{opacity:0;transition:opacity .55s ease;animation:none}
 @keyframes uxVeil{0%{opacity:0}12%{opacity:1}100%{opacity:1}}
-#upfx .ux-flash{position:absolute;left:50%;top:50%;width:40vmin;height:40vmin;margin:-20vmin 0 0 -20vmin;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,220,200,.95) 0,rgba(194,51,95,.7) 28%,rgba(142,29,68,0) 68%);transform:scale(0);opacity:0;animation:uxFlash 1.1s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes uxFlash{0%{transform:scale(0);opacity:1}35%{opacity:1}100%{transform:scale(4.5);opacity:0}}
-#upfx .ux-ring{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border-radius:50%;border:.5vmin solid #e8b07a;
-  box-shadow:0 0 4vmin rgba(194,51,95,.9),inset 0 0 3vmin rgba(194,51,95,.6);transform:scale(.2);opacity:0;animation:uxRing 1.3s cubic-bezier(.15,.7,.25,1) forwards}
 @keyframes uxRing{0%{transform:scale(.2);opacity:1}100%{transform:scale(3.6);opacity:0}}
-#upfx .ux-spark{position:absolute;left:50%;top:50%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#ff7aa3;box-shadow:0 0 2vmin #c2335f;
-  transform:translate(0,0) scale(1.6);opacity:1;transition:transform 1.3s cubic-bezier(.1,.75,.3,1) .15s,opacity .5s ease 1s}
-#upfx .ux-core{position:absolute;left:50%;top:50%;width:60vmin;margin-left:-30vmin;margin-top:-22vmin;text-align:center;transform-origin:50% 50%;
-  transition:transform .55s cubic-bezier(.6,0,.3,1),opacity .55s ease}
-#upfx.out .ux-core{opacity:0;transition:transform .55s cubic-bezier(.6,0,.3,1),opacity .3s ease .15s}
-#upfx .ux-badge{display:inline-block;padding:1.6vmin 4.2vmin;border-radius:3vmin;background:linear-gradient(135deg,#8e1d44,#c2335f 55%,#e8b07a);
-  box-shadow:0 0 0 .4vmin rgba(255,255,255,.12),0 2vmin 8vmin rgba(194,51,95,.7);transform:scale(0) rotate(-14deg);animation:uxBadge .8s cubic-bezier(.3,1.6,.5,1) .15s forwards}
 @keyframes uxBadge{to{transform:scale(1) rotate(0)}}
-#upfx .ux-live{display:block;font-weight:800;font-size:9vmin;letter-spacing:1vmin;color:#fff;line-height:1;text-shadow:0 .4vmin 2vmin rgba(0,0,0,.35)}
-#upfx .ux-title{margin-top:3.4vmin;font-size:5vmin;font-weight:700;color:#f3f1ec;direction:rtl;white-space:nowrap;opacity:0;transform:translateY(3vmin);animation:uxUp .55s cubic-bezier(.3,1.4,.5,1) .5s forwards}
 @keyframes uxUp{to{opacity:1;transform:none}}
-#upfx .ux-ver{position:relative;display:inline-block;margin-top:1.6vmin;font-size:6vmin;font-weight:800;color:#e8b07a;line-height:1;padding:0 1vmin;
-  opacity:0;animation:uxFade .4s ease .8s forwards,uxPulse .7s ease 1.9s}
 @keyframes uxFade{to{opacity:1}}
 @keyframes uxPulse{0%{opacity:1}40%{opacity:1;transform:scale(1.18);color:#fff}100%{opacity:1;transform:none}}
-#upfx .ux-slot{display:inline-block;height:1.1em;overflow:hidden;vertical-align:top}
-#upfx .ux-slot>span,#upfx .ux-slot b>span{display:block;height:1.1em;line-height:1.1em}
-#upfx .ux-slot b{display:block;font-weight:800;animation:uxRoll .55s cubic-bezier(.5,-0.4,.3,1.4) forwards}
-#upfx .ux-slot b>span:last-child{color:#fff}
 @keyframes uxRoll{to{transform:translateY(-1.1em)}}
 #ver.ux-glow{animation:uxGlow 1.6s ease}
 @keyframes uxGlow{0%{color:#fff;opacity:1;text-shadow:0 0 18px #c2335f,0 0 36px #e8b07a;transform:scale(1.5)}100%{text-shadow:none;transform:none}}
@@ -620,3 +598,42 @@ html.touch #vod-ask .va-k,html.touch #vod-ask .va-s{font-size:15px}
 html.touch #vod-ask .va-btns{flex-direction:column;gap:12px}
 html.touch #vod-ask button{min-width:0;width:100%;font-size:19px;padding:14px}
 html.touch #vod-ask button.f{transform:none}
+
+/* ---------- update cover ---------- */
+#upcover{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999;pointer-events:none;overflow:hidden;font-family:Heebo,Arial,sans-serif;color:#f3f1ec}
+#upcover.uc-hidden{display:none}
+#upcover .uc-veil{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(circle at 50% 50%,#2a0a18,#070104 75%)}
+#upcover.uc-in .uc-veil,#upcover.uc-in .uc-core{animation:ucFadeIn .4s ease both}
+@keyframes ucFadeIn{from{opacity:0}to{opacity:1}}
+#upcover .uc-core{position:absolute;left:50%;top:50%;width:64vmin;margin-left:-32vmin;margin-top:-24vmin;text-align:center;transform-origin:50% 50%;transition:transform .6s cubic-bezier(.6,0,.3,1),opacity .35s ease .2s}
+#upcover .uc-orbit{position:absolute;left:50%;top:7.5vmin;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border-radius:50%;border:.35vmin solid rgba(232,176,122,.12);
+  animation:ucSpin 1.6s linear infinite}
+#upcover .uc-orbit i{position:absolute;top:-1vmin;left:50%;width:1.8vmin;height:1.8vmin;margin-left:-.9vmin;border-radius:50%;background:#e8b07a;box-shadow:0 0 2.5vmin #e8b07a,0 0 5vmin #c2335f}
+@keyframes ucSpin{to{transform:rotate(360deg)}}
+#upcover .uc-badge{position:relative;display:inline-block;margin-top:2vmin;padding:1.6vmin 4.2vmin;border-radius:3vmin;background:linear-gradient(135deg,#8e1d44,#c2335f 55%,#e8b07a);
+  box-shadow:0 0 0 .4vmin rgba(255,255,255,.12),0 2vmin 8vmin rgba(194,51,95,.6);animation:ucBreathe 1.4s ease-in-out infinite}
+@keyframes ucBreathe{50%{transform:scale(1.06)}}
+#upcover .uc-badge span{display:block;font-weight:800;font-size:9vmin;letter-spacing:1vmin;color:#fff;line-height:1}
+#upcover .uc-title{position:relative;margin-top:9vmin;font-size:4.6vmin;font-weight:700;direction:rtl;white-space:nowrap}
+#upcover .uc-ver{position:relative;margin-top:1.6vmin;font-size:6vmin;font-weight:800;color:#e8b07a;line-height:1.1;min-height:1.1em}
+#upcover .uc-slot{display:inline-block;height:1.1em;overflow:hidden;vertical-align:top}
+#upcover .uc-slot>span,#upcover .uc-slot b>span{display:block;height:1.1em;line-height:1.1em}
+#upcover .uc-slot b{display:block;font-weight:800;animation:ucRoll .55s cubic-bezier(.5,-0.4,.3,1.4) forwards}
+#upcover .uc-slot b>span:last-child{color:#fff}
+@keyframes ucRoll{to{transform:translateY(-1.1em)}}
+/* celebration */
+#upcover.uc-party .uc-orbit{animation:ucOrbitGo .5s ease forwards}
+@keyframes ucOrbitGo{to{transform:scale(2.2);opacity:0}}
+#upcover.uc-party .uc-badge{animation:ucPop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes ucPop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+#upcover.uc-party .uc-title{animation:ucUp .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes ucUp{from{opacity:0;transform:translateY(3vmin)}to{opacity:1;transform:none}}
+#upcover .uc-flash{position:absolute;left:50%;top:50%;width:40vmin;height:40vmin;margin:-20vmin 0 0 -20vmin;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,220,200,.9) 0,rgba(194,51,95,.6) 28%,rgba(142,29,68,0) 68%);transform:scale(0);animation:uxFlash 1.1s cubic-bezier(.2,.8,.2,1) forwards}
+#upcover .uc-ring{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border-radius:50%;border:.5vmin solid #e8b07a;
+  box-shadow:0 0 4vmin rgba(194,51,95,.9);transform:scale(.2);opacity:0;animation:uxRing 1.3s cubic-bezier(.15,.7,.25,1) forwards}
+#upcover .uc-spark{position:absolute;left:50%;top:50%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#ff7aa3;box-shadow:0 0 2vmin #c2335f;
+  transform:translate(0,0) scale(1.6);opacity:1;transition:transform 1.3s cubic-bezier(.1,.75,.3,1) .1s,opacity .5s ease .9s}
+#upcover .uc-burst{position:absolute;top:0;left:0;width:100%;height:100%}
+#upcover.uc-out .uc-veil,#upcover.uc-out .uc-burst{opacity:0;transition:opacity .5s ease .15s}
+#upcover.uc-out .uc-core{opacity:0}

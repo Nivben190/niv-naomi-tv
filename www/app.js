@@ -2398,7 +2398,9 @@
       var fc = focusedChannel();   // come back to the same spot in the list, so the switch goes unnoticed
       localStorage.setItem('tv.resumeFocus', JSON.stringify({ z: focus.zone, title: rows[focus.r] && rows[focus.r].title, k: fc && fc.key, top: focus.top, t: Date.now() }));
     } catch (e) {}
-    location.reload();
+    var c = document.getElementById('upcover');
+    if (c) { c.className = 'uc-in'; setTimeout(function () { location.reload(); }, 450); }   // cover first, then reload underneath it
+    else location.reload();
   }
   function resumeAfterUpdate() {
     var r = null; try { r = JSON.parse(localStorage.getItem('tv.resume') || 'null'); localStorage.removeItem('tv.resume'); } catch (e) {}
@@ -2406,6 +2408,7 @@
     var mine = window.APP_V || 0, last = +(localStorage.getItem('tv.lastRunV') || 0), lastVer = localStorage.getItem('tv.lastRunVer') || '';
     try { localStorage.setItem('tv.lastRunV', String(mine)); localStorage.setItem('tv.lastRunVer', verText()); localStorage.removeItem('tv.justUpdated'); } catch (e) {}
     if (last && mine > last) updateFx(lastVer, verText());
+    else { var uc = document.getElementById('upcover'); if (uc && uc.className === '') uc.className = 'uc-hidden'; }
     var f = null; try { f = JSON.parse(localStorage.getItem('tv.resumeFocus') || 'null'); localStorage.removeItem('tv.resumeFocus'); } catch (e) {}
     if (f && Date.now() - f.t < 5 * 60 * 1000) {
       if (f.z === 'top') { focus = { zone: 'top', r: 0, c: 0, top: f.top || 0 }; applyFocus(); }
@@ -2421,54 +2424,63 @@
   // a short light show (about 3 s) over whatever is on screen: a wine shockwave, sparks, the version number rolling
   // from the old one to the new one, then everything folds into the small version label in the corner.
   // It never takes keys or clicks, and only moves transform/opacity so it stays smooth on TVs.
+  // The cover (#upcover, in app.html) is on screen from the first frame after an update reload: dark, the LIVE badge
+  // breathing and a ring turning (pure CSS, keeps moving even while the app is busy loading). Once the channels are
+  // drawn and things are quiet, it celebrates (flash, sparks, the version number rolling old → new, "הותקנה גרסה חדשה")
+  // and then opens up onto the app. Started any other way (new version found at start-up), the cover fades in first.
   function updateFx(oldV, newV) {
-    // wait until the screen has settled after the reload (channels drawn), so the show runs smooth and is seen in full
-    setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { runFx(oldV, newV); }); }); }, 1200);
+    var c = document.getElementById('upcover'); if (!c) { toast('הותקנה גרסה חדשה ' + (newV || '')); return; }
+    var wasShown = c.className !== 'uc-hidden';
+    if (!wasShown) { c.className = 'uc-in'; }
+    // wait for a quiet moment: channels drawn, a couple of idle frames
+    setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { celebrate(c, oldV, newV); }); }); }, wasShown ? 700 : 900);
+    setTimeout(function () { if (c.className && c.className !== 'uc-hidden' && c.className.indexOf('uc-out') < 0) closeCover(c); }, 12000);   // never stuck
   }
-  function runFx(oldV, newV) {
+  function celebrate(c, oldV, newV) {
     try {
-      if (!newV) { toast('הותקנה גרסה חדשה'); return; }
-      var old = document.getElementById('upfx'); if (old) old.parentNode.removeChild(old);
-      var lite = document.body.classList.contains('lite') || document.documentElement.classList.contains('tizen') || isTizen || isWebOS;
-      var fx = document.createElement('div'); fx.id = 'upfx';
-      var h = '<div class="ux-veil"></div><div class="ux-flash"></div>';
-      for (var r = 0; r < (lite ? 2 : 3); r++) h += '<div class="ux-ring" style="animation-delay:' + (r * 0.18) + 's"></div>';
-      var n = lite ? 16 : 30, ends = [];
-      for (var i = 0; i < n; i++) {
-        var ang = (i / n) * Math.PI * 2 + Math.random() * 0.3, dist = 24 + Math.random() * 24;
-        ends.push('translate(' + (Math.cos(ang) * dist).toFixed(1) + 'vmin,' + (Math.sin(ang) * dist).toFixed(1) + 'vmin) scale(0)');
-        h += '<i class="ux-spark"' + (i % 3 ? '' : ' style="background:#e8b07a"') + '></i>';
-      }
-      var a2 = ('v' + newV).split(''), a1 = ('v' + (oldV || newV)).split(''), k = 0, slots = '';
+      var lite = isTizen || isWebOS || document.body.classList.contains('lite');
+      var core = c.querySelector('.uc-core');
+      // version digits: the ones that changed roll from old to new
+      var a2 = ('v' + (newV || '')).split(''), a1 = ('v' + (oldV || newV || '')).split(''), k = 0, slots = '';
       while (a1.length < a2.length) a1.unshift(' ');
       for (var j = 0; j < a2.length; j++) {
         var o = a1[j + a1.length - a2.length], nw = a2[j];
-        if (o !== nw) slots += '<span class="ux-slot"><b style="animation-delay:' + (1.2 + k++ * 0.14).toFixed(2) + 's"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
-        else slots += '<span class="ux-slot same"><span>' + nw + '</span></span>';
+        if (o !== nw) slots += '<span class="uc-slot"><b style="animation-delay:' + (0.35 + k++ * 0.14).toFixed(2) + 's"><span>' + (o === ' ' ? '&nbsp;' : o) + '</span><span>' + nw + '</span></b></span>';
+        else slots += '<span class="uc-slot"><span>' + nw + '</span></span>';
       }
-      h += '<div class="ux-core"><div class="ux-badge"><span class="ux-live">LIVE</span></div>' +
-        '<div class="ux-title">הותקנה גרסה חדשה ✨</div><div class="ux-ver" dir="ltr">' + slots + '</div></div>';
-      fx.innerHTML = h;
-      document.body.appendChild(fx);
-      // sparks fly by transition (works on every TV browser)
-      var sp = fx.querySelectorAll('.ux-spark');
+      if (newV) c.querySelector('.uc-ver').innerHTML = slots;
+      c.querySelector('.uc-title').textContent = 'הותקנה גרסה חדשה ✨';
+      var h = '<div class="uc-flash"></div>';
+      for (var r = 0; r < (lite ? 2 : 3); r++) h += '<div class="uc-ring" style="animation-delay:' + (r * 0.18) + 's"></div>';
+      var n = lite ? 16 : 28, ends = [];
+      for (var i = 0; i < n; i++) {
+        var ang = (i / n) * Math.PI * 2 + Math.random() * 0.3, dist = 24 + Math.random() * 24;
+        ends.push('translate(' + (Math.cos(ang) * dist).toFixed(1) + 'vmin,' + (Math.sin(ang) * dist).toFixed(1) + 'vmin) scale(0)');
+        h += '<i class="uc-spark"' + (i % 3 ? '' : ' style="background:#e8b07a"') + '></i>';
+      }
+      var burst = document.createElement('div'); burst.className = 'uc-burst'; burst.innerHTML = h;
+      c.insertBefore(burst, core);
+      c.className = 'uc-party';
+      var sp = burst.querySelectorAll('.uc-spark');
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         for (var q = 0; q < sp.length; q++) { sp[q].style.transform = ends[q]; sp[q].style.opacity = '0'; }
       }); });
-      setTimeout(function () {                   // fold into the corner label
-        var core = fx.querySelector('.ux-core'), tgt = document.getElementById('ver');
-        var rc = core.getBoundingClientRect(), rt = tgt && tgt.getBoundingClientRect();
-        if (rt && rt.width && rt.top >= 0) {
-          var dx = (rt.left + rt.width / 2) - (rc.left + rc.width / 2), dy = (rt.top + rt.height / 2) - (rc.top + rc.height / 2);
-          core.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.08)';
-        } else core.style.transform = 'scale(.5)';
-        fx.classList.add('out');
-      }, 3300);
-      setTimeout(function () {
-        var tgt = document.getElementById('ver'); if (tgt) { tgt.classList.add('ux-glow'); setTimeout(function () { tgt.classList.remove('ux-glow'); }, 1600); }
-      }, 3800);
-      setTimeout(function () { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 4100);
-    } catch (e) { toast('הותקנה גרסה חדשה ' + newV); }
+      setTimeout(function () { closeCover(c); }, 2400);
+    } catch (e) { closeCover(c); }
+  }
+  function closeCover(c) {
+    var core = c.querySelector('.uc-core'), tgt = document.getElementById('ver');
+    try {
+      var rc = core.getBoundingClientRect(), rt = tgt && tgt.getBoundingClientRect();
+      if (rt && rt.width && rt.top >= 0 && mode === 'browse') {
+        var dx = (rt.left + rt.width / 2) - (rc.left + rc.width / 2), dy = (rt.top + rt.height / 2) - (rc.top + rc.height / 2);
+        core.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.08)';
+      } else core.style.transform = 'scale(.6)';
+    } catch (e) {}
+    c.className = 'uc-party uc-out';
+    setTimeout(function () { if (tgt) { tgt.classList.add('ux-glow'); setTimeout(function () { tgt.classList.remove('ux-glow'); }, 1600); } }, 450);
+    setTimeout(function () { c.className = 'uc-hidden'; core.style.transform = ''; var b = c.querySelector('.uc-burst'); if (b) b.parentNode.removeChild(b);
+      c.querySelector('.uc-title').textContent = 'מתקין גרסה חדשה…'; c.querySelector('.uc-ver').innerHTML = ''; }, 800);
   }
   window.tvUpdateFx = updateFx;
   function verText() { var v = window.APP_VER; return v && v.indexOf('__') < 0 ? v : ''; }

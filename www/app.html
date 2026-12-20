@@ -15,6 +15,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- the "new version" cover: painted on the very first frame after an update reload, so the switch never looks frozen -->
+<div id="upcover" class="uc-hidden"><div class="uc-veil"></div><div class="uc-core"><div class="uc-orbit"><i></i></div><div class="uc-badge"><span>LIVE</span></div><div class="uc-title">מתקין גרסה חדשה…</div><div class="uc-ver" dir="ltr"></div></div></div>
+<script>try { if (localStorage.getItem('tv.justUpdated')) { var uc = document.getElementById('upcover'); uc.className = ''; setTimeout(function () { if (uc.className === '') uc.className = 'uc-hidden'; }, 15000); } } catch (e) {}</script>
 <div id="app">
   <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div></div>
 
