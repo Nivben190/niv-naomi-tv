@@ -13,6 +13,15 @@ html = html.replace('__APP_V__', str(v))
 # the number people see: VERSION file (1.0.0, 1.0.1, …); the build time above only decides which copy is newer
 ver = open(os.path.join(root, '..', 'VERSION')).read().strip()
 html = html.replace('__APP_VER__', ver)
+# "what's new" lines shown after an update: the 'תקציר:' line of each version in CHANGELOG.md
+import re
+notes = []
+try:
+    cl = open(os.path.join(root, '..', 'CHANGELOG.md'), encoding='utf-8').read()
+    for m in re.finditer(r'^## ([\d.]+)\n(?:תקציר: (.+)\n)?(?:- (.+)\n)?', cl, re.M):
+        notes.append([m.group(1), (m.group(2) or m.group(3) or '').strip()[:90]])
+except Exception: pass
+html = html.replace('window.APP_CHANGES = []', 'window.APP_CHANGES = ' + json.dumps(notes[:25], ensure_ascii=False))
 assert '<!--live-tv-app-->' in html and 'href="style.css"' not in html and 'src="app.js"' not in html
 open(os.path.join(root, 'bundle.html'), 'w', encoding='utf-8').write(html)
 json.dump({'v': v, 'ver': ver}, open(os.path.join(root, 'version.json'), 'w'))

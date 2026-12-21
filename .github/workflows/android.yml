@@ -39,6 +39,20 @@ jobs:
           rm -rf ipkapp && mkdir ipkapp && cp -r www/. ipkapp/ && cp webos/* ipkapp/
           python3 -c "import json;p='ipkapp/appinfo.json';d=json.load(open(p));d['version']=open('VERSION').read().strip();json.dump(d,open(p,'w'),indent=2)"
           ares-package ipkapp -o ipkout && cp ipkout/*.ipk LiveTV.ipk
+      - name: Release notes (Hebrew, from CHANGELOG.md)
+        run: |
+          python3 - <<'PY'
+          import re
+          cl = open('CHANGELOG.md', encoding='utf-8').read()
+          parts = re.split(r'^## ', cl, flags=re.M)[1:6]          # the 5 newest versions
+          repo = '${{ github.repository }}'
+          out = ['**גרסה ' + open('VERSION').read().strip() + '**', '',
+                 'הורדה: [אנדרואיד](https://github.com/%s/releases/latest/download/LiveTV.apk) · [סמסונג](https://github.com/%s/releases/latest/download/LiveTV.wgt) · [LG](https://github.com/%s/releases/latest/download/LiveTV.ipk)' % (repo, repo, repo), '',
+                 '### מה חדש', '']
+          for p in parts: out.append('#### ' + p.strip())
+          out += ['', 'הפירוט המלא: [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md)' % repo]
+          open('release_notes.md', 'w', encoding='utf-8').write('\n'.join(out))
+          PY
       - name: Publish as the "latest" release (stable download link)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -47,7 +61,7 @@ jobs:
           name: LiveTV (latest build)
           prerelease: false
           make_latest: true
-          body: "Android: https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.apk  |  Samsung (install with Apps2Samsung): https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.wgt  |  LG webOS (install with webOS Dev Manager): https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.ipk"
+          body_path: release_notes.md
           files: |
             LiveTV.apk
             LiveTV.wgt

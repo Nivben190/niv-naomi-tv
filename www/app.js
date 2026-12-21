@@ -466,6 +466,12 @@
       c.logo = hd || f || (m ? LOGO_BASE + m : c.orgLogo);       // 3rd: our trimmed copy of the original
     });
   }
+  // new logos arrived: the channel data always takes them; the screen is redrawn where that's harmless
+  function logosChanged() {
+    if (mode === 'browse') { rendered = {}; renderRows(); applyFocus(); }
+    else rendered = {};                                       // the list is redrawn on the way back
+    if (typeof zsOpen === 'function' && zsOpen()) zsPaint();
+  }
   function setFreeTvLogos(lives) {
     var changed = false;
     (lives || []).forEach(function (l) {
@@ -474,7 +480,7 @@
       u = u.replace(/dsth=\d+/, 'dsth=512').replace(/dstw=\d+/, 'dstw=512');
       if (ftvLogo[l.id] !== u) { ftvLogo[l.id] = u; changed = true; }
     });
-    if (changed && all.length && mode === 'browse') { evenLogos(); rendered = {}; renderRows(); applyFocus(); }
+    if (changed && all.length) { evenLogos(); logosChanged(); }
   }
   function loadLogoMap() {
     var x = new XMLHttpRequest();
@@ -484,7 +490,7 @@
       try {
         var m = JSON.parse(x.responseText); if (JSON.stringify(m) === JSON.stringify(logoMap)) return;
         logoMap = m; save('tv.logos', m);
-        if (mode === 'browse' && all.length) { evenLogos(); rendered = {}; renderRows(); applyFocus(); }
+        if (all.length) { evenLogos(); logosChanged(); }
       } catch (e) {}
     };
     x.send();
@@ -2821,6 +2827,10 @@
       }
       if (newV) c.querySelector('.uc-ver').innerHTML = slots;
       c.querySelector('.uc-title').textContent = 'הותקנה גרסה חדשה ✨';
+      // what's new, in a few short lines (newest first; every version since the one that ran before)
+      var notes = whatsNew(oldV, newV), nl = c.querySelector('.uc-notes');
+      if (!nl) { nl = document.createElement('ul'); nl.className = 'uc-notes'; core.appendChild(nl); }
+      nl.innerHTML = notes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
       var h = '<div class="uc-flash"></div>';
       for (var r = 0; r < (lite ? 2 : 3); r++) h += '<div class="uc-ring" style="animation-delay:' + (r * 0.18) + 's"></div>';
       var n = lite ? 16 : 28, ends = [];
@@ -2836,8 +2846,21 @@
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         for (var q = 0; q < sp.length; q++) { sp[q].style.transform = ends[q]; sp[q].style.opacity = '0'; }
       }); });
-      setTimeout(function () { closeCover(c); }, 2400);
+      setTimeout(function () { closeCover(c); }, notes.length ? 2400 + 1400 * notes.length : 2400);   // time to read
     } catch (e) { closeCover(c); }
+  }
+  function verCmp(a, b) {
+    var x = String(a).split('.'), y = String(b).split('.');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (+x[i] || 0) - (+y[i] || 0); if (d) return d; }
+    return 0;
+  }
+  function whatsNew(oldV, newV) {
+    var list = window.APP_CHANGES || [], out = [];
+    for (var i = 0; i < list.length && out.length < 3; i++) {
+      var v = list[i][0], t = list[i][1];
+      if (t && verCmp(v, newV) <= 0 && (!oldV || verCmp(v, oldV) > 0)) out.push(t);
+    }
+    return out;
   }
   function closeCover(c) {
     var core = c.querySelector('.uc-core'), tgt = document.getElementById('ver');
@@ -2851,7 +2874,7 @@
     c.className = 'uc-party uc-out';
     setTimeout(function () { if (tgt) { tgt.classList.add('ux-glow'); setTimeout(function () { tgt.classList.remove('ux-glow'); }, 1600); } }, 450);
     setTimeout(function () { c.className = 'uc-hidden'; core.style.transform = ''; var b = c.querySelector('.uc-burst'); if (b) b.parentNode.removeChild(b);
-      c.querySelector('.uc-title').textContent = 'מתקין גרסה חדשה…'; c.querySelector('.uc-ver').innerHTML = ''; }, 800);
+      c.querySelector('.uc-title').textContent = 'מתקין גרסה חדשה…'; c.querySelector('.uc-ver').innerHTML = ''; var n = c.querySelector('.uc-notes'); if (n) n.innerHTML = ''; }, 800);
   }
   window.tvUpdateFx = updateFx;
   function verText() { var v = window.APP_VER; return v && v.indexOf('__') < 0 ? v : ''; }
