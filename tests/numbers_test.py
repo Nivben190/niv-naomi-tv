@@ -21,10 +21,12 @@ async def main():
     await pg.route('**/*',route)
     await pg.goto('http://127.0.0.1:8099/app/index.html'); await pg.wait_for_timeout(1800)
     ok=True
-    # the full list is the last row; open reorder mode to render it, read numbers, close
-    await pg.evaluate("document.querySelector('[data-action=order]').click()"); await pg.wait_for_timeout(500)
+    # the full list is the last row: go down to it to render it, read numbers, come back
+    for i in range(12): await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(120)
+    await pg.wait_for_timeout(600)
     nums=await pg.evaluate("()=>[...document.querySelectorAll('.all-row .card')].map(c=>c.querySelector('.num').textContent+' '+c.querySelector('.name').textContent)")
-    await pg.evaluate("document.querySelector('[data-action=order]').click()"); await pg.wait_for_timeout(300)
+    for i in range(12): await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(80)
+    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(400)
     print('numbers:', nums)
     want=['11 כאן 11','12 קשת 12','13 רשת 13','14 עכשיו 14','50 ONE','55 ספורט 5','99 ערוץ הכנסת','100 Some Channel']
     ok &= nums[:7]==want[:7] and want[7] in nums and all(int(x.split()[0])>300 for x in nums if 'News' in x or 'English' in x or 'Reuters' in x or 'Al Jazeera' in x)   # English news: 301+

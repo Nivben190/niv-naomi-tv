@@ -29,7 +29,6 @@
       <button class="top-btn seg seg-radio" data-action="radio"><span>📻</span><span>רדיו</span></button>
       <button class="top-btn" data-action="guide"><span>☰</span><span>מדריך</span></button>
       <button class="top-btn tv-only" data-action="vod"><span>🎭</span><span>ספריית כאן</span></button>
-      <button class="top-btn" data-action="order"><span>⇅</span><span id="order-label">סידור</span></button>
       <button class="top-btn edit-only" data-action="reset"><span>↺</span><span>איפוס סדר</span></button>
       <button class="top-btn" data-action="preview"><span>👁</span><span id="preview-label">תצוגה מקדימה</span></button>
       <button class="top-btn icon-only" data-action="refresh" title="רענון" aria-label="רענון"><span>⟳</span><span>רענון</span></button>
@@ -53,6 +52,7 @@
     </div>
     <div id="stage">
       <video id="video" playsinline muted></video>
+      <img id="stage-pic" alt=""><canvas id="stage-frame" width="384" height="216"></canvas>
       <div id="stage-mono"></div>
       <img id="stage-logo" alt="">
       <div id="eq"><i></i><i></i><i></i><i></i><i></i></div>

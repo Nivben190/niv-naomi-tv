@@ -13,10 +13,11 @@ if [ "$ENGINE" = chromium ]; then
 run "Samsung: play + switch channel"                     "zap: .* -> .* \| playing: True" python3 tizen.py
 run "LG webOS: remote keys (CH+/CH-, back), play"           "WEBOS PASS" python3 webos_test.py
 run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: .* next number: True" python3 mobile.py
-run "TV: reorder channels and keep after restart"        "ORDER PASS" python3 order.py
 build 1000
 run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| update moment: v1" python3 update2.py
 run "All: news at the end of the main row, no foreign news" "ROWS_NEWS PASS" python3 rows_news_test.py
+run "TV + Samsung: fast main screen — instant picture, focus frame, no lag when holding" "BROWSE_FAST PASS" python3 browse_fast_test.py tv
+run "Samsung: fast main screen"                          "BROWSE_FAST PASS" python3 browse_fast_test.py tizen
 run "All: surf channels without switching (▲▼ ◀▶ OK)"     "ZS PASS" python3 zs_test.py
 run "All: many versions meanwhile -> one switch to newest" "UPDATE4 final=V-3000 reloads=1" python3 update4.py
 run "All: what's new lists every version, waits for OK/back" "NOTES PASS" python3 notes_test.py
