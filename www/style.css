@@ -797,3 +797,12 @@ body:not(.player) #stage.pic #stage-logo,body:not(.player) #stage.pic #stage-mon
 body.player #stage-pic,body.player #stage-frame,html.touch #stage-pic,html.touch #stage-frame{display:none}
 html.tizen #stage-pic,html.tizen #stage-frame{transition:none!important}
 html.tizen #stage.playing #stage-pic,html.tizen #stage.playing #stage-frame{display:none}
+
+/* computer: floating-window button on the picture */
+#pipbtn{display:none}
+html.pip-desk #pipbtn{display:flex;align-items:center;gap:10px;direction:rtl;position:absolute;left:22px;top:22px;z-index:8;padding:10px 20px;border-radius:30px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:22px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s}
+html.pip-desk #stage.playing:hover #pipbtn,html.pip-desk body.player.mouse #stage.playing #pipbtn{opacity:1;pointer-events:auto}
+html.pip-desk body.player:not(.mouse) #pipbtn{opacity:0!important}
+html.pip-desk #pipbtn:hover{background:var(--accent)}
+html.pip-desk body.radio #pipbtn{display:none}
+html.pip-desk body.player #topbar{pointer-events:none}

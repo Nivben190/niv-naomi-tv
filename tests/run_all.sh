@@ -14,6 +14,7 @@ run "Samsung: play + switch channel"                     "zap: .* -> .* \| playi
 run "LG webOS: remote keys (CH+/CH-, back), play"           "WEBOS PASS" python3 webos_test.py
 run "Phone + tablet: swipe zapping (full screen)"        "tablet after swipe OSD shows: .* next number: True" python3 mobile.py
 build 1000
+run "Computer: floating window, plays on in another tab" "PIP_DESKTOP PASS" python3 pip_desktop_test.py
 run "All: self-update while watching"                    "boot 2: UPDATED-2000 2000 \| player resumed: True \| update moment: v1" python3 update2.py
 run "All: news at the end of the main row, no foreign news" "ROWS_NEWS PASS" python3 rows_news_test.py
 run "TV + Samsung: fast main screen — instant picture, focus frame, no lag when holding" "BROWSE_FAST PASS" python3 browse_fast_test.py tv

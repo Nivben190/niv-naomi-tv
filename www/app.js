@@ -679,6 +679,7 @@
     restSoon(ch);
     clearTimeout(previewT);
     if (current && current.key === ch.key) return;
+    if (inPip) return;                                         // moving in the list doesn't touch the channel in the floating window
     setStageLogo(ch);
     if (settings.preview && !isTouch && !editing) previewT = setTimeout(function () { play(ch, rows[focus.r].items, true); }, PREVIEW_DELAY);
     else stopPlayback();
@@ -1128,7 +1129,7 @@
     if (current && current.vod) { stopPlayback(); $('tsbar').innerHTML = ''; clearInterval(tsTimer); document.body.classList.remove('cu', 'ts'); }
     mode = 'browse'; document.body.classList.remove('player'); $('osd').classList.remove('show');
     clearInterval(deepT);
-    if (!isTouch) setMuted(true);
+    if (!isTouch && !inPip) setMuted(true);          // a floating window keeps its channel and its sound
     leaveFullscreen();
     var hadRecent = rows.some(function (r) { return r.title === recentTitle(); });
     var key = focusedChannel() && focusedChannel().key, title = rows[focus.r] && rows[focus.r].title;
@@ -1824,6 +1825,7 @@
       switchMedia(isRadio() ? 'tv' : 'radio'); return;
     }
     if (k === K.PLAY_PAUSE || k === K.PLAY || k === K.PAUSE) { togglePause(); return; }
+    if (k === 80 /* P */ && isDesk && current && !isRadio() && document.pictureInPictureEnabled && !e.ctrlKey && !e.metaKey && !e.altKey) { togglePip(); return; }
     if (k === K.RED || k === 83 /* S */) {             // red: this programme from the start
       if (mode === 'player') startOver(); else if (mode === 'guide') guideOK(true);
       return;
@@ -1901,10 +1903,14 @@
   // ---------- leaving the app while watching ----------
   // TVs: pause. Phones: keep going — in a small floating window (picture-in-picture) or, with the screen off, as sound.
   var inPip = false, streamUrl = '', handedOff = false;
+  // a computer's browser: other tabs and windows are where people do other things, so the channel keeps going there
+  var isDesk = !isTouch && !isTizen && !isWebOS && !window.AndroidApp && !/Android|SmartTV|SMART-TV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
   function canBg() {
-    if (!current || !isTouch) return false;
-    try { if (window.AndroidApp && AndroidApp.canBackground) return !!AndroidApp.canBackground(); } catch (e) {}
-    return isIOS;
+    if (!current) return false;
+    if (isDesk) return true;
+    if (!isTouch) return false;
+    try { if (window.AndroidApp) return !!(AndroidApp.canBackground && AndroidApp.canBackground()); } catch (e) {}
+    return true;                                               // iPhone, and the site opened in a phone's browser
   }
   function audible() { return !!current && !video.muted && (!video.paused || (isRadio() && $('stage').classList.contains('playing'))); }
   var bgOffT = null, bgLast = null;
@@ -1938,7 +1944,24 @@
   window.tvPip = function (on) { inPip = !!on; document.body.classList.toggle('pip', inPip); if (on) { $('osd').classList.remove('show'); zsHide(); } };
   window.tvStopBg = function () { video.pause(); stopActiveAudio && stopActiveAudio(); bgReport(); };
   video.addEventListener('enterpictureinpicture', function () { inPip = true; });
-  video.addEventListener('leavepictureinpicture', function () { inPip = false; });
+  video.addEventListener('leavepictureinpicture', function () {
+    inPip = false;
+    if (isDesk && mode !== 'player' && !(current && current.vod)) { setMuted(true); showHero(focusedChannel()); }   // back to a silent preview of the marked channel
+  });
+  // the floating window's own buttons (and the keyboard's media keys): stop/continue, previous/next channel. In Chrome and
+  // Edge the last one lets the browser open the window by itself when switching to another tab.
+  if ('mediaSession' in navigator && !isTizen && !isWebOS && !isIOS && !window.AndroidApp) {
+    var msOn = function (name, fn) { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) {} };
+    var isPlaying = function () { return !video.paused || !!(activeAudio && !activeAudio.paused); };
+    msOn('play', function () { if (!isPlaying()) togglePause(); });
+    msOn('pause', function () { if (isPlaying()) togglePause(); });
+    msOn('previoustrack', function () { zap(-1); });
+    msOn('nexttrack', function () { zap(1); });
+    if (isDesk) msOn('enterpictureinpicture', function () {
+      if (!audible() || isRadio() || document.pictureInPictureElement) return;
+      var r = video.requestPictureInPicture(); if (r && r.catch) r.catch(function () {});
+    });
+  }
   video.addEventListener('webkitpresentationmodechanged', function () { inPip = video.webkitPresentationMode === 'picture-in-picture'; });
   try { video.setAttribute('autopictureinpicture', ''); video.autoPictureInPicture = true; video.setAttribute('x-webkit-airplay', 'allow'); } catch (e) {}
   function pipSupported() {
@@ -1957,7 +1980,8 @@
     try { sup = v.webkitSupportsPresentationMode ? String(v.webkitSupportsPresentationMode('picture-in-picture')) : 'none'; } catch (e) { sup = 'err'; }
     var info = 'v' + verText() + ' | ' + path + (err ? ' ✗ ' + err : '') + ' | sup=' + sup + ' | std=' + !!document.pictureInPictureEnabled +
       ' | sa=' + !!navigator.standalone + ' | fs=' + !!v.webkitEnterFullscreen + ' | rs=' + v.readyState + ' | src=' + (v.currentSrc ? 'yes' : 'no');
-    longToast(info); dlog(info);
+    dlog(info); if (!err) return;                              // kept in the event log; on screen only when something failed
+    longToast(info);
     setTimeout(function () { longToast(info + ' || אחרי: mode=' + (v.webkitPresentationMode || '-') + ' | fs=' + !!v.webkitDisplayingFullscreen + ' | pipEl=' + !!document.pictureInPictureElement); }, 1500);
   }
   function togglePip() {
@@ -1980,9 +2004,17 @@
     } catch (e) { pipDiag('catch', e && e.message); }
   }
   if (isTouch && pipSupported()) document.documentElement.classList.add('pip-ok');
+  if (isDesk && document.pictureInPictureEnabled) {
+    document.documentElement.classList.add('pip-desk');
+    $('pipbtn').addEventListener('click', function (e) { e.stopPropagation(); this.blur(); togglePip(); });
+    var pipT;
+    document.addEventListener('mousemove', function () {       // over a full-screen channel the button shows only while the mouse moves
+      document.body.classList.add('mouse'); clearTimeout(pipT); pipT = setTimeout(function () { document.body.classList.remove('mouse'); }, 3000);
+    });
+  }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
-      if (audible() && (inPip || canBg())) {                      // keep playing outside the app
+      if (inPip || (audible() && canBg())) {                      // keep playing outside the app
         if (isIOS && !inPip && video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
           try { video.webkitSetPresentationMode('picture-in-picture'); } catch (e) {}
         }
@@ -1990,7 +2022,7 @@
       }
       if (isIOS) return;                                       // iPhone: iOS itself decides (floating window keeps going)
       video.pause();
-    } else if (current) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+    } else if (current && !(isDesk && pausedAt)) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
   });
   // ---------- event log for testing on a phone (tap the version label 5 times to see it) ----------
   var dbg = load('tv.dbg', []) || [];
@@ -2859,7 +2891,7 @@
   // switch always goes straight to the newest (never one version, then another, then another)
   var applying = false;
   function applyUpdate() {
-    if (!updateReady || applying) return;
+    if (!updateReady || applying || inPip) return;             // a reload would close the floating window
     applying = true;
     var have = +(localStorage.getItem('tv.code.v')) || 0, done = false;
     var go = function () { if (done) return; done = true; applyNow(); };
