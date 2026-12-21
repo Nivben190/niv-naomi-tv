@@ -38,12 +38,12 @@ html:not(.touch) .grain{mix-blend-mode:normal;opacity:.6}
 body.lite .blob{animation:none}
 
 /* top bar */
-#topbar{position:absolute;top:0;left:0;right:0;height:104px;display:flex;align-items:center;padding:0 80px;gap:40px;z-index:5}
-.brand{font-size:34px;font-weight:500;letter-spacing:.5px;display:flex;align-items:center;gap:12px}
+#topbar{position:absolute;top:0;left:0;right:0;height:104px;display:flex;align-items:center;padding:0 80px;gap:28px;z-index:5}
+.brand{font-size:26px;white-space:nowrap;font-weight:500;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
 .brand b{font-weight:800;color:var(--accent);margin-right:4px}
 .brand-dot{width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 18px var(--accent)}
-.top-actions{display:flex;gap:16px;flex:1}
-.top-btn{display:flex;align-items:center;gap:12px;font-size:24px;padding:12px 26px;border-radius:40px;background:rgba(255,255,255,.06);border:2px solid transparent;color:var(--dim);transition:all .15s}
+.top-actions{display:flex;gap:10px;flex:1}
+.top-btn{display:flex;align-items:center;gap:12px;font-size:24px;padding:12px 20px;border-radius:40px;background:rgba(255,255,255,.06);border:2px solid transparent;color:var(--dim);transition:all .15s}
 .top-btn.focus{background:var(--text);color:var(--ink);transform:scale(1.06);box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #clock{font-size:40px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:1px;color:var(--text)}
 

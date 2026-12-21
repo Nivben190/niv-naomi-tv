@@ -1,10 +1,10 @@
 {
   "id": "com.hila.livetv",
   "version": "1.0.0",
-  "vendor": "Hila",
+  "vendor": "Niv and Naomi",
   "type": "web",
   "main": "index.html",
-  "title": "Hila TV",
+  "title": "Niv and Naomi TV",
   "icon": "icon80.png",
   "largeIcon": "icon130.png",
   "iconColor": "#8a2346",

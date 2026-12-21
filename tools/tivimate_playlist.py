@@ -108,7 +108,7 @@ def main(out):
     m3u = '\n'.join(lines)
     print('FreeTV stream for:', ', '.join(swapped))
 
-    page = 'https://hilajamal.github.io/live-tv/il-epg.xml'
+    page = 'https://niv-naomi-tv.vercel.app/il-epg.xml'
     m3u = re.sub(r'^#EXTM3U[^\n]*', '#EXTM3U x-tvg-url="%s"' % page, m3u, count=1)
     open(out, 'w', encoding='utf-8').write(m3u)
     print('guide channels: %d | matched %d, not in the guide %d | programmes %d | il-epg.xml %d KB'

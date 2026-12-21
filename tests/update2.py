@@ -2,7 +2,7 @@ import asyncio
 from playwright.async_api import async_playwright
 from common import launch, APP_DIR, ENGINE
 m3u='#EXTM3U\n#EXTINF:-1 tvg-id="Kan11.il@SD" group-title="General",Kan 11 (1080p)\nhttp://127.0.0.1:8099/redir/ch1/master.m3u8\n#EXTINF:-1 tvg-id="5Gold.il@SD" group-title="Undefined",5Gold (1080p)\nhttp://127.0.0.1:8099/redir/ch2/master.m3u8\n#EXTINF:-1 tvg-id="One.il@SD" group-title="Undefined",One (1080p)\nhttp://127.0.0.1:8099/redir/ch3/master.m3u8\n#EXTINF:-1 tvg-id="Foody.il@SD" group-title="Cooking",Foody\nhttp://127.0.0.1:8099/redir/ch1/master.m3u8\n#EXTINF:-1 tvg-id="Keshet12.il@SD" group-title="General",Keshet 12\nhttp://127.0.0.1:8099/redir/ch2/master.m3u8\n#EXTINF:-1 tvg-id="FreeTVMoviesAction.il@SD" group-title="Movies",FreeTV Movies Action\nhttp://127.0.0.1:8099/redir/ch3/master.m3u8\n#EXTINF:-1 tvg-id="5Sport.il@SD" group-title="Sports",5Sport\nhttp://127.0.0.1:8099/redir/ch1/master.m3u8\n#EXTINF:-1 tvg-id="Junior.il@SD" group-title="Kids",Junior\nhttp://127.0.0.1:8099/redir/ch2/master.m3u8\n'
-newb=open(APP_DIR+'/bundle.html',encoding='utf-8').read().replace('<title>Hila TV</title>','<title>UPDATED-2000</title>').replace('window.APP_V = 1000','window.APP_V = 2000')
+newb=open(APP_DIR+'/bundle.html',encoding='utf-8').read().replace('<title>Niv and Naomi TV</title>','<title>UPDATED-2000</title>').replace('window.APP_V = 1000','window.APP_V = 2000')
 async def main():
   async with async_playwright() as p:
     b=await launch(p); pg=await (await b.new_context(viewport={'width':1600,'height':900})).new_page()
@@ -12,8 +12,8 @@ async def main():
       u=r.request.url
       if 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=m3u,headers={'access-control-allow-origin':'*'})
       elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
-      elif 'hilajamal.github.io/live-tv/version.json' in u: await r.fulfill(body='{"v":%d}'%pub['v'],headers={'access-control-allow-origin':'*'})
-      elif 'hilajamal.github.io/live-tv/bundle.html' in u: await r.fulfill(body=newb,headers={'access-control-allow-origin':'*','content-type':'text/html'})
+      elif 'niv-naomi-tv.vercel.app/version.json' in u: await r.fulfill(body='{"v":%d}'%pub['v'],headers={'access-control-allow-origin':'*'})
+      elif 'niv-naomi-tv.vercel.app/bundle.html' in u: await r.fulfill(body=newb,headers={'access-control-allow-origin':'*','content-type':'text/html'})
       elif '127.0.0.1' in u: await r.continue_()
       else: await r.abort()
     await pg.route('**/*',route)
@@ -37,7 +37,7 @@ async def main():
     # and offline (no answer from GitHub): starts as usual, quickly
     pub['v']=0
     async def dead(r):
-      if 'hilajamal.github.io' in r.request.url: await asyncio.sleep(5); await r.abort()
+      if 'niv-naomi-tv.vercel.app' in r.request.url: await asyncio.sleep(5); await r.abort()
       else: await route(r)
     ctx3=await b.new_context(viewport={'width':1600,'height':900}); pg3=await ctx3.new_page(); await pg3.route('**/*',dead)
     t0=asyncio.get_event_loop().time()

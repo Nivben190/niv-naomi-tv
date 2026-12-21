@@ -44,7 +44,7 @@ public class PlaybackService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), pf);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, PlaybackService.class).setAction(STOP), pf);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
-        b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Hila TV").setContentText(name.isEmpty() ? "מנגן" : "מנגן: " + name)
+        b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Niv and Naomi TV").setContentText(name.isEmpty() ? "מנגן" : "מנגן: " + name)
                 .setContentIntent(open).setOngoing(true).addAction(0, "עצירה", stop);
         if (Build.VERSION.SDK_INT >= 29) startForeground(7, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(7, b.build());

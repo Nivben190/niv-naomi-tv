@@ -26,9 +26,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: pip install -q pillow && python3 tools/make_logos.py
-      - name: Short install address for TVs (hilajamal.github.io/live-tv/tv.apk)
+      - name: Short install address for TVs
         continue-on-error: true
-        run: curl -fsSL -o www/tv.apk https://github.com/hilajamal/live-tv/releases/latest/download/LiveTV.apk
+        run: curl -fsSL -o www/tv.apk https://github.com/${{ github.repository }}/releases/latest/download/LiveTV.apk
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: www }

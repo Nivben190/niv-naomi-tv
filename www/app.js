@@ -5,6 +5,8 @@
   'use strict';
 
   // ---------- config ----------
+  // where this app is published: the site it was opened from, or the public address for installed apps
+  var SITE_BASE = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|appassets\.)/.test(location.hostname) ? location.origin + '/' : 'https://niv-naomi-tv.vercel.app/';
   var API = 'https://iptv-org.github.io/api/countries.json';
   var PLAYLIST = function (code) { return 'https://iptv-org.github.io/iptv/countries/' + code.toLowerCase() + '.m3u'; };
   var FLAG = function (code) { return 'https://flagcdn.com/w160/' + code.toLowerCase() + '.png'; };
@@ -452,7 +454,7 @@
   // ---------- rows ----------
   function byKey(k) { for (var i = 0; i < all.length; i++) if (all[i].key === k) return all[i]; return null; }
   // ---------- even logos: trimmed copies hosted with the app (tools/make_logos.py), drawn at one visual size ----------
-  var LOGO_BASE = 'https://hilajamal.github.io/live-tv/', logoMap = load('tv.logos', null) || {};
+  var LOGO_BASE = SITE_BASE, logoMap = load('tv.logos', null) || {};
   // 1st choice: high-resolution logos made for dark screens (tv-logo/tv-logos, trimmed, shipped with the app)
   var HD_LOGOS = [[/^ערוץ 9$/, 'channel9-il'], [/^כאן 11$/, 'kan11-il'], [/^קשת 12$/, 'keshet12-il'], [/^רשת 13$/, 'reshet13-il'],
     [/^עכשיו 14$/, 'channel14-il'], [/^i24/i, 'i24-news-il'], [/^ערוץ 24/, 'channel-24-il'], [/^מכאן/, 'makan-33-il'],
@@ -1928,7 +1930,7 @@
   function bgMeta() {
     try {                                                     // lock screen / notification controls on phones that show them
       if ('mediaSession' in navigator && current) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: 'Hila TV', artwork: current.logo ? [{ src: current.logo, sizes: '512x512' }] : [] });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: 'Niv and Naomi TV', artwork: current.logo ? [{ src: current.logo, sizes: '512x512' }] : [] });
       }
     } catch (e) {}
   }
@@ -2825,7 +2827,7 @@
   // The installed app carries a bundled copy of this UI. Newer versions are published to GitHub Pages;
   // when one appears it is downloaded in the background and used from the next start (or when the app
   // comes back to the foreground). Channels themselves are always fetched live, independent of this.
-  var UPDATE_BASE = 'https://hilajamal.github.io/live-tv/';
+  var UPDATE_BASE = SITE_BASE;
   var updateReady = false;
   // the app updates itself: check on start and whenever it comes back to the screen, then switch to the new
   // version at the next quiet moment (coming back to the app, or a minute without key presses on the channel list)

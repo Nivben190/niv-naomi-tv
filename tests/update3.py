@@ -4,7 +4,7 @@ import asyncio, re
 from playwright.async_api import async_playwright
 from common import launch, APP_DIR
 src=open('update2.py',encoding='utf-8').read(); m3u=eval(re.search(r"^m3u=(.*)$",src,re.M).group(1))
-newb=open(APP_DIR+'/bundle.html',encoding='utf-8').read().replace('<title>Hila TV</title>','<title>UPDATED-2000</title>').replace('window.APP_V = 1000','window.APP_V = 2000')
+newb=open(APP_DIR+'/bundle.html',encoding='utf-8').read().replace('<title>Niv and Naomi TV</title>','<title>UPDATED-2000</title>').replace('window.APP_V = 1000','window.APP_V = 2000')
 async def main():
   async with async_playwright() as p:
     b=await launch(p); pub={'v':1000}; errs=[]
@@ -12,8 +12,8 @@ async def main():
       u=r.request.url
       if 'iptv-org.github.io' in u and u.endswith('.m3u'): await r.fulfill(body=m3u,headers={'access-control-allow-origin':'*'})
       elif 'iptv-org.github.io' in u: await r.fulfill(body='[]',headers={'access-control-allow-origin':'*'})
-      elif 'hilajamal.github.io/live-tv/version.json' in u: await r.fulfill(body='{"v":%d}'%pub['v'],headers={'access-control-allow-origin':'*'})
-      elif 'hilajamal.github.io/live-tv/bundle.html' in u: await r.fulfill(body=newb,headers={'access-control-allow-origin':'*','content-type':'text/html'})
+      elif 'niv-naomi-tv.vercel.app/version.json' in u: await r.fulfill(body='{"v":%d}'%pub['v'],headers={'access-control-allow-origin':'*'})
+      elif 'niv-naomi-tv.vercel.app/bundle.html' in u: await r.fulfill(body=newb,headers={'access-control-allow-origin':'*','content-type':'text/html'})
       elif '127.0.0.1' in u: await r.continue_()
       else: await r.abort()
     async def fresh():

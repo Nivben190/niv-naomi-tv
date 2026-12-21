@@ -1,14 +1,16 @@
-# Hila TV
+# Niv and Naomi TV
+
+מבוסס על [hilajamal/live-tv](https://github.com/hilajamal/live-tv) (fork). האתר: https://niv-naomi-tv.vercel.app/
 
 אפליקציית טלוויזיה ורדיו בשידור חי לישראל: ערוצים פתוחים, מדריך שידורים, צפייה לאחור עד 12 שעות ורדיו.
 ממשק אחד (`www/`) שרץ על כל המכשירים:
 
 | מכשיר | התקנה | קובץ |
 |---|---|---|
-| סמסונג (Tizen) | Apps2Samsung במחשב → Install a file | [LiveTV.wgt](https://github.com/hilajamal/live-tv/releases/latest/download/LiveTV.wgt) |
-| LG (webOS) | Developer Mode בטלוויזיה + webOS Dev Manager במחשב | [LiveTV.ipk](https://github.com/hilajamal/live-tv/releases/latest/download/LiveTV.ipk) |
-| Android TV, טלפון וטאבלט | הורדה והתקנה (צריך לאפשר "מקורות לא ידועים") | [LiveTV.apk](https://github.com/hilajamal/live-tv/releases/latest/download/LiveTV.apk) |
-| אייפון, אייפד ומחשב | ב-Safari: https://hilajamal.github.io/live-tv/ → שיתוף → "הוסף למסך הבית" | — |
+| סמסונג (Tizen) | Apps2Samsung במחשב → Install a file | [LiveTV.wgt](https://github.com/Nivben190/niv-naomi-tv/releases/latest/download/LiveTV.wgt) |
+| LG (webOS) | Developer Mode בטלוויזיה + webOS Dev Manager במחשב | [LiveTV.ipk](https://github.com/Nivben190/niv-naomi-tv/releases/latest/download/LiveTV.ipk) |
+| Android TV, טלפון וטאבלט | הורדה והתקנה (צריך לאפשר "מקורות לא ידועים") | [LiveTV.apk](https://github.com/Nivben190/niv-naomi-tv/releases/latest/download/LiveTV.apk) |
+| אייפון, אייפד ומחשב | ב-Safari: https://niv-naomi-tv.vercel.app/ → שיתוף → "הוסף למסך הבית" | — |
 
 הגרסה הנוכחית כתובה בקובץ `VERSION` ומוצגת באפליקציה ליד השעון.
 

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "(python3 -m pip install -q --break-system-packages pillow && python3 tools/make_logos.py) || echo 'logos skipped'; python3 tools/tivimate_playlist.py www/tivimate-il.m3u || echo 'playlist skipped'; python3 tools/build_bundle.py",
+  "outputDirectory": "www",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/(version.json|bundle.html|index.html|)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}

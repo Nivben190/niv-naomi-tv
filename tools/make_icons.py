@@ -28,8 +28,8 @@ def icon(n):
     return im.convert('RGB').resize((n, n), Image.LANCZOS)
 def banner():
     W, H = 1280, 720; im = grad(W, H).convert('RGBA')
-    f = ImageFont.truetype(B, 210)
-    im = Image.alpha_composite(im, text_layer((W, H), 'Hila TV', f, (W / 2, H * 0.44), 'mm'))
+    f = ImageFont.truetype(B, 104)
+    im = Image.alpha_composite(im, text_layer((W, H), 'Niv and Naomi TV', f, (W / 2, H * 0.44), 'mm'))
     d = ImageDraw.Draw(im); f2 = ImageFont.truetype(B, 92)
     d.text((W / 2 + 40, H * 0.78), 'LIVE', font=f2, fill='white', anchor='mm')
     dot(d, W / 2 - 150, H * 0.78, 26)
