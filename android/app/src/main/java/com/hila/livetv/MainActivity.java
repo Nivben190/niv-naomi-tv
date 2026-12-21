@@ -102,7 +102,6 @@ public class MainActivity extends Activity {
     private class Bridge {
         /** Phones only: playback may go on outside the app (floating window / sound with the screen off). */
         @JavascriptInterface public boolean canBackground() { return !isTv; }
-        @JavascriptInterface public void setPlaying(final boolean on, final String name) { setPlaying(on, name, null); }
         @JavascriptInterface public void setPlaying(final boolean on, final String name, final String url) {
             runOnUiThread(() -> { if (playing != on) log("playing=" + on); playing = on; playingName = name == null ? "" : name; if (url != null && !url.isEmpty()) playingUrl = url; updatePip(); syncService(); });
         }
@@ -215,6 +214,6 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); resumed = true; hideSystemUi(); web.onResume(); js("window.tvResume && window.tvResume()"); }
     // on a phone that is playing, the page keeps running (floating window / sound); TVs pause as before
-    @Override protected void onPause() { resumed = false; if (isTv || !playing) web.onPause(); super.onPause(); }
+    @Override protected void onPause() { resumed = false; log("onPause playing=" + playing); if (isTv) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { stopService(new Intent(this, PlaybackService.class)); instance = null; if (web != null) web.destroy(); super.onDestroy(); }
 }

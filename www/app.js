@@ -1805,6 +1805,7 @@
     else if (on) bgSend(true);                                 // name may have changed
     bgMeta();
   }
+  setInterval(function () { if (!handedOff && window.AndroidApp && AndroidApp.setPlaying) bgSend(audible()); }, 3000);
   function bgSend(on) { try { if (window.AndroidApp && AndroidApp.setPlaying) AndroidApp.setPlaying(on, current ? current.name : '', current && !current.vod ? streamUrl : (current ? streamUrl : '')); } catch (e) {} }
   // Android: screen off / app in the background → the stream moves to the phone's own player; back on screen → here again
   window.tvBgHandoff = function () { handedOff = true; try { video.pause(); if (activeAudio) activeAudio.pause(); } catch (e) {} };
@@ -2858,7 +2859,7 @@
   window.tvCheckUpdate = function () { lastCheck = 0; checkUpdate(); };
   window.tvUpdateReady = function () { return updateReady; };
   window.tvApplyUpdate = function () { if (mode === 'browse') applyUpdate(); };
-  window.tvResume = function () { resumedAt = Date.now(); cameBack = true; if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
+  window.tvResume = function () { if (handedOff && window.tvBgReturn) window.tvBgReturn(); resumedAt = Date.now(); cameBack = true; if (updateReady) applyUpdate(); else { lastCheck = 0; checkUpdate(); } };
   setTimeout(checkUpdate, 300);          // right away: an update found in the first seconds is switched to at once (see resumedAt)
   setInterval(function () { if (!document.hidden) { lastCheck = 0; checkUpdate(); } }, 5000);   // tiny file (≈60 bytes): a few ms of network every 5 s, nothing on screen
   setInterval(function () { if (updateReady && mode === 'browse' && Date.now() - lastInput > 10000) applyUpdate(); }, 2000);
