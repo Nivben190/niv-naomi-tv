@@ -760,3 +760,15 @@ html.pip-ok #tctrl .only-pip{display:inline-flex}
 #upcover .uc-notes li:nth-child(3){animation-delay:1.3s}
 #upcover .uc-core{margin-top:-30vmin}
 @keyframes ucNote{to{opacity:1;transform:none}}
+/* "what's new" waits to be read */
+#upcover.uc-wait{pointer-events:auto}
+#upcover.uc-wait .uc-core{top:6vh;margin-top:0;width:80vmin;margin-left:-40vmin}
+#upcover.uc-wait .uc-badge{transform:scale(.7)}
+#upcover .uc-notes{max-height:44vh;overflow:hidden;max-width:74vmin}
+#upcover .uc-close{margin-top:3vmin;font-size:2.4vmin;color:#cfc7cc;opacity:0;animation:ucNote .4s ease 1.6s forwards}
+#upcover .uc-close:empty{display:none}
+#upcover .uc-close span{display:inline-block;border:2px solid #e8b07a;color:#fff;border-radius:1vmin;padding:.4vmin 1.4vmin;margin-left:1vmin;font-weight:700}
+/* the channel number, small, in the corner of each logo tile of the strip (its own space: never under the logo) */
+#zs .zs-c{padding-right:36px}
+#zs .zs-cn{position:absolute;top:6px;right:9px;font-size:15px;font-weight:700;color:rgba(255,255,255,.75);line-height:1}
+#zs .zs-c.cur .zs-cn{color:#e8b07a;font-size:17px}

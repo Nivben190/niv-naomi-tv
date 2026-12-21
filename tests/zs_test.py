@@ -34,12 +34,12 @@ async def main():
     src=lambda: pg.evaluate("document.getElementById('video').currentSrc||document.getElementById('video').src")
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3000)
     title0=await pg.evaluate("document.getElementById('osd-title').textContent"); s0=await src()
-    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(500)
+    await pg.keyboard.press('ArrowUp'); await pg.wait_for_timeout(120)
+    res['no summary right away']=not await pg.evaluate("!!document.querySelector('#zs .zs-desc')")
     res['▲ opens the strip on the next channel']=await zs() and '12' in (await name())
     res['still watching the same channel']=(await src())==s0
     res['focus starts on now: '+await foc()]=(await foc()).startswith('עכשיו')
-    res['no summary right away']=not await pg.evaluate("!!document.querySelector('#zs .zs-desc')")
-    await pg.wait_for_timeout(1700)
+    await pg.wait_for_timeout(900)
     d=await pg.evaluate("document.querySelector('#zs .zs-p.f .zs-desc.show')?.textContent||''")
     res['summary after a moment, on the focused card: '+d[:30]]=d.startswith('תקציר') and await pg.evaluate("document.querySelectorAll('#zs .zs-desc').length")==1
     await pg.screenshot(path='zs_desc.png')

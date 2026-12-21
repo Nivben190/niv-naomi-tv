@@ -1303,7 +1303,7 @@
   function zsPaint() {
     var i = zsList.indexOf(zsCh), n = zsList.length;
     var chCell = function (c, cls) {
-      return '<div class="zs-c ' + cls + '">' +
+      return '<div class="zs-c ' + cls + '">' + (c.num ? '<span class="zs-cn">' + c.num + '</span>' : '') +
         (c.logo ? '<img src="' + esc(c.logo) + '" alt="" onload="logoFit(this,.6)" onerror="this.style.visibility=\'hidden\'">' : '<b>' + esc(c.name) + '</b>') + '</div>';
     };
     var html = '<div class="zs-chs">' + chCell(zsList[(i + 1) % n], 'up') + chCell(zsCh, 'cur') + chCell(zsList[(i - 1 + n) % n], 'down') +
@@ -1356,7 +1356,7 @@
       }
       requestAnimationFrame(function () { d.classList.add('show'); });
       zsArm();                                                     // give time to read it
-    }, 1500);
+    }, 500);
   }
   // the channel being looked at is fetched ahead, so OK switches at once; its neighbours' pictures too
   var zsWarmT = null;
@@ -1653,6 +1653,7 @@
 
   // ---------- back (also called by the Android wrapper) ----------
   window.tvBack = function () {
+    if (coverWait) { closeCover(coverWait); return true; }
     if (vodAsk) { askClose(); return true; }
     if (mode === 'player') { if (zsOpen()) { zsHide(); return true; } if (plOpen()) { plHide(); return true; } if (cuOpen()) { cuHide(); return true; } if (current && current.vod) { exitVodPlayer(); return true; } exitPlayer(); return true; }
     if (mode === 'country') { closeCountries(); return true; }
@@ -1696,6 +1697,7 @@
     if (document.activeElement && document.activeElement.id === 'vod-q') { vodTyping(e); return; }
     var k = e.keyCode;
     if (k === 461) k = K.BACK_ESC;                                   // LG webOS back key
+    if (coverWait) { e.preventDefault(); if (!e.repeat) coverKey(k); return; }
     if (k === 33) k = K.CH_UP;                                       // CH+ / CH- arrive as PageUp / PageDown on LG remotes and keyboards
     if (k === 34) k = K.CH_DOWN;
     if (k === K.ENTER) {
@@ -1783,6 +1785,7 @@
   }
   document.addEventListener('keyup', function (e) {
     if (e.keyCode !== K.ENTER) return;
+    if (!okDownAt) return;                                     // its press was used elsewhere (e.g. closing "what's new")
     if (document.activeElement && document.activeElement.id === 'vod-q') return;
     e.preventDefault();
     clearTimeout(okLongT);
@@ -2811,7 +2814,7 @@
     if (!wasShown) { c.className = 'uc-in'; }
     // wait for a quiet moment: channels drawn, a couple of idle frames
     setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { celebrate(c, oldV, newV); }); }); }, wasShown ? 700 : 900);
-    setTimeout(function () { if (c.className && c.className !== 'uc-hidden' && c.className.indexOf('uc-out') < 0) closeCover(c); }, 12000);   // never stuck
+    setTimeout(function () { if (!coverWait && c.className && c.className !== 'uc-hidden' && c.className.indexOf('uc-out') < 0) closeCover(c); }, 12000);   // never stuck
   }
   function celebrate(c, oldV, newV) {
     try {
@@ -2830,7 +2833,10 @@
       // what's new, in a few short lines (newest first; every version since the one that ran before)
       var notes = whatsNew(oldV, newV), nl = c.querySelector('.uc-notes');
       if (!nl) { nl = document.createElement('ul'); nl.className = 'uc-notes'; core.appendChild(nl); }
-      nl.innerHTML = notes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+      nl.innerHTML = notes.map(function (t, i) { return '<li style="animation-delay:' + (0.9 + Math.min(i, 8) * 0.12).toFixed(2) + 's">' + esc(t) + '</li>'; }).join('');
+      var closeBtn = c.querySelector('.uc-close');
+      if (!closeBtn) { closeBtn = document.createElement('div'); closeBtn.className = 'uc-close'; core.appendChild(closeBtn); }
+      closeBtn.innerHTML = notes.length ? '<span>OK</span> סגירה' + (notes.length > 7 ? ' · ▲▼ גלילה' : '') : '';
       var h = '<div class="uc-flash"></div>';
       for (var r = 0; r < (lite ? 2 : 3); r++) h += '<div class="uc-ring" style="animation-delay:' + (r * 0.18) + 's"></div>';
       var n = lite ? 16 : 28, ends = [];
@@ -2846,9 +2852,13 @@
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         for (var q = 0; q < sp.length; q++) { sp[q].style.transform = ends[q]; sp[q].style.opacity = '0'; }
       }); });
-      setTimeout(function () { closeCover(c); }, notes.length ? 2400 + 1400 * notes.length : 2400);   // time to read
+      if (notes.length) {                                     // stays until closed (OK / back / a tap), or a minute at most
+        c.classList.add('uc-wait'); coverWait = c;
+        coverWaitT = setTimeout(function () { if (coverWait) closeCover(c); }, 60000);
+      } else setTimeout(function () { closeCover(c); }, 2400);
     } catch (e) { closeCover(c); }
   }
+  document.getElementById('upcover').addEventListener('click', function () { if (coverWait) closeCover(coverWait); });
   function verCmp(a, b) {
     var x = String(a).split('.'), y = String(b).split('.');
     for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (+x[i] || 0) - (+y[i] || 0); if (d) return d; }
@@ -2856,13 +2866,21 @@
   }
   function whatsNew(oldV, newV) {
     var list = window.APP_CHANGES || [], out = [];
-    for (var i = 0; i < list.length && out.length < 3; i++) {
+    for (var i = 0; i < list.length; i++) {
       var v = list[i][0], t = list[i][1];
       if (t && verCmp(v, newV) <= 0 && (!oldV || verCmp(v, oldV) > 0)) out.push(t);
     }
     return out;
   }
+  var coverWait = null, coverWaitT = null;
+  function coverKey(k) {                                       // keys while "what's new" waits to be read
+    var nl = coverWait.querySelector('.uc-notes');
+    if (k === K.UP) { nl.scrollTop -= 80; return; }
+    if (k === K.DOWN) { nl.scrollTop += 80; return; }
+    if (k === K.ENTER || k === K.BACK_TIZEN || k === K.BACK_ESC || k === K.BACKSPACE) closeCover(coverWait);
+  }
   function closeCover(c) {
+    if (coverWait === c) { coverWait = null; clearTimeout(coverWaitT); c.classList.remove('uc-wait'); }
     var core = c.querySelector('.uc-core'), tgt = document.getElementById('ver');
     try {
       var rc = core.getBoundingClientRect(), rt = tgt && tgt.getBoundingClientRect();
